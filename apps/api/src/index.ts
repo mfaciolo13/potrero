@@ -3,10 +3,12 @@ import { authenticate } from "./auth.js";
 import { prisma } from "./db.js";
 import { env } from "./env.js";
 import { createCurrentPolicies, createCurrentPoliciesVersion } from "./policies.js";
+import { createTeamStore } from "./teams.js";
 import { createTokenVerifier } from "./tokens.js";
 import { createUserStore } from "./users.js";
 
 const users = createUserStore(prisma);
+const teams = createTeamStore(prisma);
 
 const app = createApp({
   pingDb: async () => {
@@ -20,6 +22,8 @@ const app = createApp({
   acceptPolicies: (userId, version) => users.acceptPolicies(userId, version),
   chooseRole: (userId, role) => users.chooseRole(userId, role),
   setRegion: (userId, regionId) => users.setRegion(userId, regionId),
+  createTeam: (userId, name) => teams.createTeam(userId, name),
+  listMyTeams: (userId) => teams.listMyTeams(userId),
 });
 
 app.listen(env.PORT, () => {

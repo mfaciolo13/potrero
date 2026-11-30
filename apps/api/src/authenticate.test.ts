@@ -74,6 +74,11 @@ describe("authenticate", () => {
       acceptPolicies: (userId, version) => store.acceptPolicies(userId, version),
       chooseRole: (userId, role) => store.chooseRole(userId, role),
       setRegion: (userId, regionId) => store.setRegion(userId, regionId),
+      createTeam: async (userId, name) =>
+        name === "Los Pibes"
+          ? { ok: true, team: { id: "t1", name, regionId: "valida", inviteCode: "ABCD2345" } }
+          : { ok: false, error: "invalid_name" },
+      listMyTeams: async () => [],
     });
     await new Promise<void>((resolve) => {
       server = app.listen(0, () => resolve());
@@ -176,6 +181,45 @@ describe("authenticate", () => {
     expect((await accept(token, { version: "2026-11-12" })).status).toBe(400);
     expect((await accept(token, { version: "2026-12-01" })).status).toBe(200);
     expect(rows.get(USER_ID)?.policiesVersion).toBe("2026-12-01");
+  });
+
+  describe("POST /teams", () => {
+    beforeEach(() => {
+      rows.get(USER_ID)!.role = "PLAYER";
+    });
+
+    const post = (body: unknown, token?: string) =>
+      fetch(`${baseUrl}/teams`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(body),
+      });
+
+    it("exige token", async () => {
+      expect((await post({ name: "Los Pibes" })).status).toBe(401);
+    });
+
+    it("solo deja crear equipos a los jugadores", async () => {
+      rows.get(USER_ID)!.role = null;
+      expect((await post({ name: "Los Pibes" }, await sign())).status).toBe(403);
+    });
+
+    it("rechaza un pedido sin nombre válido", async () => {
+      expect((await post({}, await sign())).status).toBe(400);
+      expect((await post({ name: "x" }, await sign())).status).toBe(400);
+    });
+
+    it("crea el equipo y responde 201 con su código de invitación", async () => {
+      const res = await post({ name: "Los Pibes" }, await sign());
+      expect(res.status).toBe(201);
+      expect(await res.json()).toEqual({ id: "t1", name: "Los Pibes", regionId: "valida", inviteCode: "ABCD2345" });
+    });
+
+    it("lista los equipos del usuario", async () => {
+      const res = await fetch(`${baseUrl}/me/teams`, { headers: { authorization: `Bearer ${await sign()}` } });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual([]);
+    });
   });
 
   describe("PUT /me/region", () => {
