@@ -1,9 +1,11 @@
 import { Link } from "expo-router";
 import { View } from "react-native";
 
-import { TeamMarketItem } from "@/components";
+import { JoinRequestItem, TeamMarketItem } from "@/components";
 import { t } from "@/i18n";
+import { useJoinRequests } from "@/lib/useJoinRequests";
 import { useMyTeams } from "@/lib/useMyTeams";
+import { useProfile } from "@/lib/profile";
 import { useTeamMarket } from "@/lib/useTeamMarket";
 import { makeStyles } from "@/theme";
 import { Button, Card, Chip, Screen, Text } from "@/ui";
@@ -18,6 +20,9 @@ const Team = () => {
   const { teams, error, reload } = useMyTeams();
   const team = teams?.[0];
   const market = useTeamMarket();
+  const { profile } = useProfile();
+  const isCaptain = team !== undefined && team.captainId === profile?.id;
+  const joinRequests = useJoinRequests(team?.id, isCaptain, reload);
 
   if (error && !team) {
     return (
@@ -64,6 +69,25 @@ const Team = () => {
       <Text variant="secondary" color="mute">
         {t("team.inviteCode", { code: team.inviteCode })}
       </Text>
+      {isCaptain && joinRequests.requests.length > 0 && (
+        <>
+          <Text variant="displaySection">{t("team.requests", { count: joinRequests.requests.length })}</Text>
+          <Card>
+            <View style={styles.body}>
+              {joinRequests.requests.map((request) => (
+                <JoinRequestItem
+                  key={request.id}
+                  name={request.name}
+                  busy={joinRequests.busyId === request.id}
+                  onAccept={() => joinRequests.handleAccept(request.id)}
+                  onReject={() => joinRequests.handleReject(request.id)}
+                />
+              ))}
+            </View>
+          </Card>
+          {joinRequests.error !== "" && <Text color="badFg">{joinRequests.error}</Text>}
+        </>
+      )}
       <Text variant="displaySection">{t("team.roster", { count: team.members.length })}</Text>
       <Card>
         <View style={styles.body}>
