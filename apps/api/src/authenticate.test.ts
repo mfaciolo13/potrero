@@ -79,6 +79,11 @@ describe("authenticate", () => {
           ? { ok: true, team: { id: "t1", name, regionId: "valida", inviteCode: "ABCD2345" } }
           : { ok: false, error: "invalid_name" },
       listMyTeams: async () => [],
+      listMarket: async () => [{ id: "t2", name: "Racing", memberCount: 3, requested: false }],
+      requestToJoin: async (_userId, teamId) =>
+        teamId === "t2" ? { ok: true } : { ok: false, error: teamId === "dup" ? "already_requested" : "team_not_found" },
+      cancelJoinRequest: async (_userId, teamId) =>
+        teamId === "t2" ? { ok: true } : { ok: false, error: "no_pending_request" },
     });
     await new Promise<void>((resolve) => {
       server = app.listen(0, () => resolve());
@@ -219,6 +224,54 @@ describe("authenticate", () => {
       const res = await fetch(`${baseUrl}/me/teams`, { headers: { authorization: `Bearer ${await sign()}` } });
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual([]);
+    });
+  });
+
+  describe("postulaciones a equipos", () => {
+    beforeEach(() => {
+      rows.get(USER_ID)!.role = "PLAYER";
+    });
+
+    const call = async (method: string, path: string, token?: string) =>
+      fetch(`${baseUrl}${path}`, { method, headers: token ? { authorization: `Bearer ${token}` } : {} });
+
+    it("exigen token", async () => {
+      expect((await call("GET", "/teams")).status).toBe(401);
+      expect((await call("POST", "/teams/t2/join-requests")).status).toBe(401);
+      expect((await call("DELETE", "/teams/t2/join-requests/mine")).status).toBe(401);
+    });
+
+    it("solo las usan los jugadores", async () => {
+      rows.get(USER_ID)!.role = null;
+      const token = await sign();
+      expect((await call("GET", "/teams", token)).status).toBe(403);
+      expect((await call("POST", "/teams/t2/join-requests", token)).status).toBe(403);
+    });
+
+    it("lista los equipos de la región", async () => {
+      const res = await call("GET", "/teams", await sign());
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual([{ id: "t2", name: "Racing", memberCount: 3, requested: false }]);
+    });
+
+    it("crea la postulación pendiente", async () => {
+      const res = await call("POST", "/teams/t2/join-requests", await sign());
+      expect(res.status).toBe(201);
+      expect(await res.json()).toEqual({ status: "PENDING" });
+    });
+
+    it("responde 404 si el equipo no existe y 409 si ya se postuló", async () => {
+      const token = await sign();
+      expect((await call("POST", "/teams/nada/join-requests", token)).status).toBe(404);
+      const dup = await call("POST", "/teams/dup/join-requests", token);
+      expect(dup.status).toBe(409);
+      expect(await dup.json()).toEqual({ error: "already_requested" });
+    });
+
+    it("cancela la postulación y avisa si no había", async () => {
+      const token = await sign();
+      expect((await call("DELETE", "/teams/t2/join-requests/mine", token)).status).toBe(204);
+      expect((await call("DELETE", "/teams/otro/join-requests/mine", token)).status).toBe(404);
     });
   });
 
