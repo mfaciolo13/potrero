@@ -19,6 +19,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:publish-policies": "tsx --env-file-if-exists=.env src/seeds/publishPoliciesCli.ts",
+    "db:seed:regions": "tsx --env-file-if-exists=.env src/seeds/seedRegionsCli.ts",
     "db:seed:organizer": "tsx --env-file-if-exists=.env src/seeds/grantOrganizerCli.ts"
   },
   "dependencies": {

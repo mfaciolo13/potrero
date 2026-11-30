@@ -4,11 +4,18 @@ import express, { type RequestHandler } from "express";
 import type { ChooseRoleResult, ChosenRole } from "./users.js";
 import type { CurrentPoliciesVersion, GetCurrentPolicies } from "./policies.js";
 
+export interface RegionItem {
+  id: string;
+  name: string;
+}
+
 export interface AppDeps {
   /** Valida el token y carga req.user. Si no se pasa, /me no existe. */
   authenticate?: RequestHandler;
   /** Lee la versión vigente de las políticas. Si no se pasa, /me y /me/accept-policies no existen. */
   currentPoliciesVersion?: CurrentPoliciesVersion;
+  /** Lista las regiones activas del catálogo. Si no se pasa, /regions no existe. */
+  listRegions?: () => Promise<RegionItem[]>;
   /** Lee la versión vigente de las políticas con su texto. Si no se pasa, /policies/current no existe. */
   currentPolicies?: GetCurrentPolicies;
   /** Guarda el rol que elige el usuario. Si no se pasa, /me/role no existe. */
@@ -26,6 +33,7 @@ export function createApp({
   authenticate,
   currentPoliciesVersion,
   currentPolicies,
+  listRegions,
   acceptPolicies,
   chooseRole,
   corsOrigins = [],
@@ -46,6 +54,16 @@ export function createApp({
         res.status(200).json({ status: "ok", db: "ok" });
       } catch {
         res.status(503).json({ status: "error", db: "unreachable" });
+      }
+    });
+  }
+
+  if (listRegions) {
+    app.get("/regions", async (_req, res, next) => {
+      try {
+        res.status(200).json(await listRegions());
+      } catch (error) {
+        next(error);
       }
     });
   }

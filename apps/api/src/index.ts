@@ -15,6 +15,7 @@ const app = createApp({
   corsOrigins: env.CORS_ORIGINS,
   currentPoliciesVersion: createCurrentPoliciesVersion(prisma),
   currentPolicies: createCurrentPolicies(prisma),
+  listRegions: () => prisma.region.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   authenticate: authenticate(createTokenVerifier(env.SUPABASE_URL), users),
   acceptPolicies: (userId, version) => users.acceptPolicies(userId, version),
   chooseRole: (userId, role) => users.chooseRole(userId, role),

@@ -115,3 +115,19 @@ describe("GET /policies/current", () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 });
+
+describe("GET /regions", () => {
+  it("devuelve el catálogo de regiones sin pedir sesión", async () => {
+    const regions = [{ id: "r1", name: "Zona Norte" }];
+    const server = await new Promise<Server>((resolve) => {
+      const s = createApp({ listRegions: async () => regions }).listen(0, () => resolve(s));
+    });
+    try {
+      const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/regions`);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual(regions);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});
