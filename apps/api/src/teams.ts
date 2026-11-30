@@ -21,9 +21,25 @@ export interface MyTeam {
   members: { userId: string; name: string }[];
 }
 
+export interface MarketTeam {
+  id: string;
+  name: string;
+  memberCount: number;
+  requested: boolean;
+}
+
+export type JoinRequestResult =
+  | { ok: true }
+  | { ok: false; error: "team_not_found" | "already_member" | "already_requested" | "conflicting_tournament" };
+
+export type CancelJoinRequestResult = { ok: true } | { ok: false; error: "no_pending_request" };
+
 export interface TeamStore {
   createTeam(userId: string, name: string): Promise<CreateTeamResult>;
   listMyTeams(userId: string): Promise<MyTeam[]>;
+  listMarket(userId: string): Promise<MarketTeam[]>;
+  requestToJoin(userId: string, teamId: string): Promise<JoinRequestResult>;
+  cancelJoinRequest(userId: string, teamId: string): Promise<CancelJoinRequestResult>;
 }
 
 export const generateInviteCode = () =>
@@ -32,7 +48,7 @@ export const generateInviteCode = () =>
 const isUniqueViolation = (error: unknown) =>
   typeof error === "object" && error !== null && (error as { code?: string }).code === "P2002";
 
-export function createTeamStore(prisma: Pick<PrismaClient, "user" | "team">): TeamStore {
+export function createTeamStore(prisma: Pick<PrismaClient, "user" | "team" | "joinRequest" | "registeredPlayer">): TeamStore {
   return {
     async createTeam(userId, rawName) {
       const name = rawName.trim();
@@ -86,6 +102,63 @@ export function createTeamStore(prisma: Pick<PrismaClient, "user" | "team">): Te
         inviteCode: team.inviteCode,
         members: team.members.map((m) => ({ userId: m.user.id, name: m.user.name })),
       }));
+    },
+
+    async listMarket(userId) {
+      const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { regionId: true } });
+      if (!user.regionId) return [];
+
+      const teams = await prisma.team.findMany({
+        where: { regionId: user.regionId, NOT: { members: { some: { userId, leftAt: null } } } },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          name: true,
+          members: { where: { leftAt: null }, select: { id: true } },
+          joinRequests: { where: { userId, status: "PENDING" }, select: { id: true }, take: 1 },
+        },
+      });
+      return teams.map((team) => ({
+        id: team.id,
+        name: team.name,
+        memberCount: team.members.length,
+        requested: team.joinRequests.length > 0,
+      }));
+    },
+
+    async requestToJoin(userId, teamId) {
+      const team = await prisma.team.findUnique({
+        where: { id: teamId },
+        select: {
+          members: { where: { userId, leftAt: null }, select: { id: true }, take: 1 },
+          joinRequests: { where: { userId, status: "PENDING" }, select: { id: true }, take: 1 },
+        },
+      });
+      if (!team) return { ok: false, error: "team_not_found" };
+      if (team.members.length > 0) return { ok: false, error: "already_member" };
+      if (team.joinRequests.length > 0) return { ok: false, error: "already_requested" };
+
+      const conflict = await prisma.registeredPlayer.findFirst({
+        where: { userId, tournament: { registrations: { some: { teamId, status: "ACTIVE" } } } },
+        select: { id: true },
+      });
+      if (conflict) return { ok: false, error: "conflicting_tournament" };
+
+      try {
+        await prisma.joinRequest.create({ data: { teamId, userId } });
+      } catch (error) {
+        if (isUniqueViolation(error)) return { ok: false, error: "already_requested" };
+        throw error;
+      }
+      return { ok: true };
+    },
+
+    async cancelJoinRequest(userId, teamId) {
+      const { count } = await prisma.joinRequest.updateMany({
+        where: { teamId, userId, status: "PENDING" },
+        data: { status: "CANCELLED" },
+      });
+      return count > 0 ? { ok: true } : { ok: false, error: "no_pending_request" };
     },
   };
 }

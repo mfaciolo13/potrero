@@ -89,3 +89,104 @@ describe("listMyTeams", () => {
     ]);
   });
 });
+
+type Fake = {
+  team?: { members: object[]; joinRequests: object[] } | null;
+  conflict?: boolean;
+  createError?: unknown;
+  cancelCount?: number;
+};
+
+const buildJoin = ({ team = { members: [], joinRequests: [] }, conflict = false, createError, cancelCount = 1 }: Fake = {}) => {
+  const create = vi.fn(async () => {
+    if (createError) throw createError;
+    return {};
+  });
+  const updateMany = vi.fn(async () => ({ count: cancelCount }));
+  const prisma = {
+    user: {},
+    team: { findUnique: async () => team },
+    registeredPlayer: { findFirst: vi.fn(async () => (conflict ? { id: "rp1" } : null)) },
+    joinRequest: { create, updateMany },
+  };
+  return { store: createTeamStore(prisma as never), create, updateMany, findConflict: prisma.registeredPlayer.findFirst };
+};
+
+describe("requestToJoin", () => {
+  it("deja la postulación pendiente", async () => {
+    const { store, create } = buildJoin();
+    expect(await store.requestToJoin("u1", "t1")).toEqual({ ok: true });
+    expect(create).toHaveBeenCalledWith({ data: { teamId: "t1", userId: "u1" } });
+  });
+
+  it("rechaza un equipo que no existe", async () => {
+    const { store, create } = buildJoin({ team: null });
+    expect(await store.requestToJoin("u1", "t1")).toEqual({ ok: false, error: "team_not_found" });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("rechaza si ya integra el equipo", async () => {
+    const { store, create } = buildJoin({ team: { members: [{ id: "m1" }], joinRequests: [] } });
+    expect(await store.requestToJoin("u1", "t1")).toEqual({ ok: false, error: "already_member" });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("rechaza si ya tiene una postulación pendiente", async () => {
+    const { store, create } = buildJoin({ team: { members: [], joinRequests: [{ id: "j1" }] } });
+    expect(await store.requestToJoin("u1", "t1")).toEqual({ ok: false, error: "already_requested" });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("rechaza si ya juega con otro equipo en un torneo en el que está inscripto este equipo", async () => {
+    const { store, create } = buildJoin({ conflict: true });
+    expect(await store.requestToJoin("u1", "t1")).toEqual({ ok: false, error: "conflicting_tournament" });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("trata la violación del índice de pendientes como postulación repetida", async () => {
+    const { store } = buildJoin({ createError: Object.assign(new Error("unique"), { code: "P2002" }) });
+    expect(await store.requestToJoin("u1", "t1")).toEqual({ ok: false, error: "already_requested" });
+  });
+});
+
+describe("cancelJoinRequest", () => {
+  it("cancela la postulación pendiente", async () => {
+    const { store, updateMany } = buildJoin();
+    expect(await store.cancelJoinRequest("u1", "t1")).toEqual({ ok: true });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { teamId: "t1", userId: "u1", status: "PENDING" },
+      data: { status: "CANCELLED" },
+    });
+  });
+
+  it("avisa si no había una pendiente", async () => {
+    const { store } = buildJoin({ cancelCount: 0 });
+    expect(await store.cancelJoinRequest("u1", "t1")).toEqual({ ok: false, error: "no_pending_request" });
+  });
+});
+
+describe("listMarket", () => {
+  const marketDb = (regionId: string | null) => {
+    const findMany = vi.fn<(args: { where: object }) => Promise<object[]>>(async () => [
+      { id: "t1", name: "Los Pibes", members: [{ id: "m1" }, { id: "m2" }], joinRequests: [] },
+      { id: "t2", name: "Racing", members: [{ id: "m3" }], joinRequests: [{ id: "j1" }] },
+    ]);
+    const prisma = { user: { findUniqueOrThrow: async () => ({ regionId }) }, team: { findMany } };
+    return { store: createTeamStore(prisma as never), findMany };
+  };
+
+  it("lista los equipos de su región con la cantidad de integrantes y si ya se postuló", async () => {
+    const { store, findMany } = marketDb("reg1");
+    expect(await store.listMarket("u1")).toEqual([
+      { id: "t1", name: "Los Pibes", memberCount: 2, requested: false },
+      { id: "t2", name: "Racing", memberCount: 1, requested: true },
+    ]);
+    expect(findMany.mock.calls[0]![0].where).toMatchObject({ regionId: "reg1" });
+  });
+
+  it("no lista nada si todavía no declaró la región", async () => {
+    const { store, findMany } = marketDb(null);
+    expect(await store.listMarket("u1")).toEqual([]);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+});

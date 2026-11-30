@@ -2,7 +2,13 @@ import { hasAcceptedPolicies } from "@potrero/domain";
 import cors from "cors";
 import express, { type RequestHandler } from "express";
 import { requireRole } from "./auth.js";
-import type { CreateTeamResult, MyTeam } from "./teams.js";
+import type {
+  CancelJoinRequestResult,
+  CreateTeamResult,
+  JoinRequestResult,
+  MarketTeam,
+  MyTeam,
+} from "./teams.js";
 import type { ChooseRoleResult, ChosenRole, SetRegionResult } from "./users.js";
 import type { CurrentPoliciesVersion, GetCurrentPolicies } from "./policies.js";
 
@@ -24,6 +30,12 @@ export interface AppDeps {
   createTeam?: (userId: string, name: string) => Promise<CreateTeamResult>;
   /** Lista los equipos del usuario. Si no se pasa, GET /me/teams no existe. */
   listMyTeams?: (userId: string) => Promise<MyTeam[]>;
+  /** Lista los equipos de la región del usuario a los que puede postularse. Si no se pasa, GET /teams no existe. */
+  listMarket?: (userId: string) => Promise<MarketTeam[]>;
+  /** Postula al usuario a un equipo. Si no se pasa, POST /teams/:id/join-requests no existe. */
+  requestToJoin?: (userId: string, teamId: string) => Promise<JoinRequestResult>;
+  /** Cancela la postulación pendiente del usuario. Si no se pasa, DELETE /teams/:id/join-requests/mine no existe. */
+  cancelJoinRequest?: (userId: string, teamId: string) => Promise<CancelJoinRequestResult>;
   /** Guarda la región del usuario. Si no se pasa, /me/region no existe. */
   setRegion?: (userId: string, regionId: string) => Promise<SetRegionResult>;
   /** Guarda el rol que elige el usuario. Si no se pasa, /me/role no existe. */
@@ -47,6 +59,9 @@ export function createApp({
   setRegion,
   createTeam,
   listMyTeams,
+  listMarket,
+  requestToJoin,
+  cancelJoinRequest,
   corsOrigins = [],
 }: AppDeps = {}) {
   const app = express();
@@ -128,6 +143,46 @@ export function createApp({
             return;
           }
           res.status(201).json(result.team);
+        } catch (error) {
+          next(error);
+        }
+      });
+    }
+
+    if (listMarket) {
+      app.get("/teams", authenticate, requireRole("PLAYER"), async (req, res, next) => {
+        try {
+          res.status(200).json(await listMarket(req.user!.id));
+        } catch (error) {
+          next(error);
+        }
+      });
+    }
+
+    if (requestToJoin) {
+      app.post("/teams/:teamId/join-requests", authenticate, requireRole("PLAYER"), async (req, res, next) => {
+        try {
+          const result = await requestToJoin(req.user!.id, String(req.params.teamId));
+          if (!result.ok) {
+            res.status(result.error === "team_not_found" ? 404 : 409).json({ error: result.error });
+            return;
+          }
+          res.status(201).json({ status: "PENDING" });
+        } catch (error) {
+          next(error);
+        }
+      });
+    }
+
+    if (cancelJoinRequest) {
+      app.delete("/teams/:teamId/join-requests/mine", authenticate, requireRole("PLAYER"), async (req, res, next) => {
+        try {
+          const result = await cancelJoinRequest(req.user!.id, String(req.params.teamId));
+          if (!result.ok) {
+            res.status(404).json({ error: result.error });
+            return;
+          }
+          res.status(204).end();
         } catch (error) {
           next(error);
         }

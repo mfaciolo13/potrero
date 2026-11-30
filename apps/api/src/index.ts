@@ -24,6 +24,9 @@ const app = createApp({
   setRegion: (userId, regionId) => users.setRegion(userId, regionId),
   createTeam: (userId, name) => teams.createTeam(userId, name),
   listMyTeams: (userId) => teams.listMyTeams(userId),
+  listMarket: (userId) => teams.listMarket(userId),
+  requestToJoin: (userId, teamId) => teams.requestToJoin(userId, teamId),
+  cancelJoinRequest: (userId, teamId) => teams.cancelJoinRequest(userId, teamId),
 });
 
 app.listen(env.PORT, () => {
