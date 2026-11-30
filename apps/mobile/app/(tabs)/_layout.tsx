@@ -7,6 +7,7 @@ const TabLayout = () => {
     <Tabs>
       <Tabs.Screen name="home" options={{ title: t("navigation.home") }} />
       <Tabs.Screen name="team" options={{ title: t("navigation.team") }} />
+      <Tabs.Screen name="profile" options={{ title: t("navigation.profile") }} />
     </Tabs>
   );
 };

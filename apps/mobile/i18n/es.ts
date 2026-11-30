@@ -4,6 +4,23 @@ export const es = {
     back: "Volver",
     designSystem: "Design system",
     team: "Equipo",
+    profile: "Perfil",
+  },
+  profile: {
+    edit: "Editar perfil",
+  },
+  editProfile: {
+    title: "Editar perfil",
+    subtitle: "Lo que cambies se ve en tu ficha y en el mercado de pases.",
+    nameLabel: "Nombre",
+    regionLabel: "Región",
+    regionHint: "Define en qué torneos podés anotarte.",
+    save: "Guardar cambios",
+    cancel: "Cancelar",
+    errors: {
+      invalidName: "El nombre tiene que tener entre 2 y 60 caracteres.",
+      saveFailed: "No pudimos guardar los cambios. Probá de nuevo.",
+    },
   },
   team: {
     emptyTitle: "Todavía no tenés equipo",

@@ -5,7 +5,7 @@ import { t } from "@/i18n";
 
 import { apiFetch } from "./api";
 import { useProfile } from "./profile";
-import type { Region } from "./useRegionSelection";
+import type { Region } from "./useRegions";
 
 export const useCreateTeam = () => {
   const router = useRouter();
