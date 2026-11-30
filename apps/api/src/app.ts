@@ -1,6 +1,8 @@
 import { hasAcceptedPolicies } from "@potrero/domain";
 import cors from "cors";
 import express, { type RequestHandler } from "express";
+import { requireRole } from "./auth.js";
+import type { CreateTeamResult, MyTeam } from "./teams.js";
 import type { ChooseRoleResult, ChosenRole, SetRegionResult } from "./users.js";
 import type { CurrentPoliciesVersion, GetCurrentPolicies } from "./policies.js";
 
@@ -18,6 +20,10 @@ export interface AppDeps {
   listRegions?: () => Promise<RegionItem[]>;
   /** Lee la versión vigente de las políticas con su texto. Si no se pasa, /policies/current no existe. */
   currentPolicies?: GetCurrentPolicies;
+  /** Crea un equipo con el usuario como capitán. Si no se pasa, POST /teams no existe. */
+  createTeam?: (userId: string, name: string) => Promise<CreateTeamResult>;
+  /** Lista los equipos del usuario. Si no se pasa, GET /me/teams no existe. */
+  listMyTeams?: (userId: string) => Promise<MyTeam[]>;
   /** Guarda la región del usuario. Si no se pasa, /me/region no existe. */
   setRegion?: (userId: string, regionId: string) => Promise<SetRegionResult>;
   /** Guarda el rol que elige el usuario. Si no se pasa, /me/role no existe. */
@@ -39,6 +45,8 @@ export function createApp({
   acceptPolicies,
   chooseRole,
   setRegion,
+  createTeam,
+  listMyTeams,
   corsOrigins = [],
 }: AppDeps = {}) {
   const app = express();
@@ -95,6 +103,36 @@ export function createApp({
         next(error);
       }
     });
+
+    if (listMyTeams) {
+      app.get("/me/teams", authenticate, async (req, res, next) => {
+        try {
+          res.status(200).json(await listMyTeams(req.user!.id));
+        } catch (error) {
+          next(error);
+        }
+      });
+    }
+
+    if (createTeam) {
+      app.post("/teams", authenticate, requireRole("PLAYER"), async (req, res, next) => {
+        const name = req.body?.name;
+        if (typeof name !== "string") {
+          res.status(400).json({ error: "invalid_name" });
+          return;
+        }
+        try {
+          const result = await createTeam(req.user!.id, name);
+          if (!result.ok) {
+            res.status(result.error === "invalid_name" ? 400 : 409).json({ error: result.error });
+            return;
+          }
+          res.status(201).json(result.team);
+        } catch (error) {
+          next(error);
+        }
+      });
+    }
 
     if (setRegion) {
       app.put("/me/region", authenticate, async (req, res, next) => {
