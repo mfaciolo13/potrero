@@ -6,6 +6,7 @@ import { t } from "@/i18n";
 import { useJoinRequests } from "@/lib/useJoinRequests";
 import { useMyTeams } from "@/lib/useMyTeams";
 import { useProfile } from "@/lib/profile";
+import { useShareTeam } from "@/lib/useShareTeam";
 import { useTeamMarket } from "@/lib/useTeamMarket";
 import { makeStyles } from "@/theme";
 import { Button, Card, Chip, Screen, Text } from "@/ui";
@@ -23,6 +24,7 @@ const Team = () => {
   const { profile } = useProfile();
   const isCaptain = team !== undefined && team.captainId === profile?.id;
   const joinRequests = useJoinRequests(team?.id, isCaptain, reload);
+  const { handleShare } = useShareTeam(team?.name ?? "", team?.inviteCode ?? "");
 
   if (error && !team) {
     return (
@@ -69,6 +71,7 @@ const Team = () => {
       <Text variant="secondary" color="mute">
         {t("team.inviteCode", { code: team.inviteCode })}
       </Text>
+      {isCaptain && <Button label={t("team.share")} variant="outline" onPress={handleShare} />}
       {isCaptain && joinRequests.requests.length > 0 && (
         <>
           <Text variant="displaySection">{t("team.requests", { count: joinRequests.requests.length })}</Text>
