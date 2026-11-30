@@ -27,6 +27,9 @@ const app = createApp({
   listMarket: (userId) => teams.listMarket(userId),
   requestToJoin: (userId, teamId) => teams.requestToJoin(userId, teamId),
   cancelJoinRequest: (userId, teamId) => teams.cancelJoinRequest(userId, teamId),
+  listJoinRequests: (userId, teamId) => teams.listJoinRequests(userId, teamId),
+  respondToJoinRequest: (userId, teamId, requestId, decision) =>
+    teams.respondToJoinRequest(userId, teamId, requestId, decision),
 });
 
 app.listen(env.PORT, () => {

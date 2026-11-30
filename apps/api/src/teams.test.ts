@@ -190,3 +190,84 @@ describe("listMarket", () => {
     expect(findMany).not.toHaveBeenCalled();
   });
 });
+
+const captainDb = (opts: { captainId?: string | null; request?: { userId: string } | null; alreadyMember?: boolean } = {}) => {
+  const { captainId = "cap", request = { userId: "u9" }, alreadyMember = false } = opts;
+  const requestUpdate = vi.fn(async () => ({}));
+  const memberCreate = vi.fn(async () => ({}));
+  const tx = {
+    joinRequest: { findFirst: async () => request, update: requestUpdate },
+    teamMember: { findFirst: async () => (alreadyMember ? { id: "m1" } : null), create: memberCreate },
+  };
+  const prisma = {
+    team: { findUnique: async () => (captainId === null ? null : { captainId }) },
+    joinRequest: {
+      findMany: async () => [{ id: "j1", createdAt: new Date("2026-11-20"), user: { id: "u9", name: "Lucas" } }],
+    },
+    $transaction: async (fn: (t: typeof tx) => unknown) => fn(tx),
+  };
+  return { store: createTeamStore(prisma as never), requestUpdate, memberCreate };
+};
+
+describe("listJoinRequests", () => {
+  it("le muestra las pendientes al capitán", async () => {
+    const { store } = captainDb();
+    expect(await store.listJoinRequests("cap", "t1")).toEqual({
+      ok: true,
+      requests: [{ id: "j1", userId: "u9", name: "Lucas", createdAt: new Date("2026-11-20") }],
+    });
+  });
+
+  it("no se las muestra a quien no es capitán", async () => {
+    const { store } = captainDb();
+    expect(await store.listJoinRequests("otro", "t1")).toEqual({ ok: false, error: "not_captain" });
+  });
+
+  it("avisa si el equipo no existe", async () => {
+    const { store } = captainDb({ captainId: null });
+    expect(await store.listJoinRequests("cap", "t1")).toEqual({ ok: false, error: "team_not_found" });
+  });
+});
+
+describe("respondToJoinRequest", () => {
+  it("al aceptar, marca la postulación y suma al jugador al plantel", async () => {
+    const { store, requestUpdate, memberCreate } = captainDb();
+    expect(await store.respondToJoinRequest("cap", "t1", "j1", "ACCEPTED")).toEqual({ ok: true });
+    expect(requestUpdate).toHaveBeenCalledWith({
+      where: { id: "j1" },
+      data: expect.objectContaining({ status: "ACCEPTED", respondedById: "cap" }),
+    });
+    expect(memberCreate).toHaveBeenCalledWith({ data: { teamId: "t1", userId: "u9" } });
+  });
+
+  it("al rechazar, no suma al jugador", async () => {
+    const { store, requestUpdate, memberCreate } = captainDb();
+    expect(await store.respondToJoinRequest("cap", "t1", "j1", "REJECTED")).toEqual({ ok: true });
+    expect(requestUpdate).toHaveBeenCalledWith({
+      where: { id: "j1" },
+      data: expect.objectContaining({ status: "REJECTED" }),
+    });
+    expect(memberCreate).not.toHaveBeenCalled();
+  });
+
+  it("no duplica al jugador si ya estaba en el plantel", async () => {
+    const { store, memberCreate } = captainDb({ alreadyMember: true });
+    await store.respondToJoinRequest("cap", "t1", "j1", "ACCEPTED");
+    expect(memberCreate).not.toHaveBeenCalled();
+  });
+
+  it("solo responde el capitán", async () => {
+    const { store, requestUpdate } = captainDb();
+    expect(await store.respondToJoinRequest("otro", "t1", "j1", "ACCEPTED")).toEqual({ ok: false, error: "not_captain" });
+    expect(requestUpdate).not.toHaveBeenCalled();
+  });
+
+  it("avisa si la postulación no existe o ya fue respondida", async () => {
+    const { store, requestUpdate } = captainDb({ request: null });
+    expect(await store.respondToJoinRequest("cap", "t1", "j1", "ACCEPTED")).toEqual({
+      ok: false,
+      error: "request_not_found",
+    });
+    expect(requestUpdate).not.toHaveBeenCalled();
+  });
+});

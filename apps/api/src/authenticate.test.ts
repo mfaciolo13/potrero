@@ -84,6 +84,16 @@ describe("authenticate", () => {
         teamId === "t2" ? { ok: true } : { ok: false, error: teamId === "dup" ? "already_requested" : "team_not_found" },
       cancelJoinRequest: async (_userId, teamId) =>
         teamId === "t2" ? { ok: true } : { ok: false, error: "no_pending_request" },
+      listJoinRequests: async (_userId, teamId) =>
+        teamId === "mio"
+          ? { ok: true, requests: [{ id: "j1", userId: "u9", name: "Lucas", createdAt: new Date("2026-11-20") }] }
+          : { ok: false, error: teamId === "ajeno" ? "not_captain" : "team_not_found" },
+      respondToJoinRequest: async (_userId, teamId, requestId, decision) =>
+        teamId !== "mio"
+          ? { ok: false, error: teamId === "ajeno" ? "not_captain" : "team_not_found" }
+          : requestId === "j1" || decision === "REJECTED"
+            ? { ok: true }
+            : { ok: false, error: "request_not_found" },
     });
     await new Promise<void>((resolve) => {
       server = app.listen(0, () => resolve());
@@ -272,6 +282,48 @@ describe("authenticate", () => {
       const token = await sign();
       expect((await call("DELETE", "/teams/t2/join-requests/mine", token)).status).toBe(204);
       expect((await call("DELETE", "/teams/otro/join-requests/mine", token)).status).toBe(404);
+    });
+  });
+
+  describe("respuesta a las postulaciones", () => {
+    beforeEach(() => {
+      rows.get(USER_ID)!.role = "PLAYER";
+    });
+
+    const call = async (method: string, path: string, token?: string) =>
+      fetch(`${baseUrl}${path}`, { method, headers: token ? { authorization: `Bearer ${token}` } : {} });
+
+    it("exigen token", async () => {
+      expect((await call("GET", "/teams/mio/join-requests")).status).toBe(401);
+      expect((await call("POST", "/teams/mio/join-requests/j1/accept")).status).toBe(401);
+    });
+
+    it("el capitán ve las postulaciones pendientes", async () => {
+      const res = await call("GET", "/teams/mio/join-requests", await sign());
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual([
+        { id: "j1", userId: "u9", name: "Lucas", createdAt: "2026-11-20T00:00:00.000Z" },
+      ]);
+    });
+
+    it("quien no es capitán recibe 403 y un equipo inexistente 404", async () => {
+      const token = await sign();
+      expect((await call("GET", "/teams/ajeno/join-requests", token)).status).toBe(403);
+      expect((await call("POST", "/teams/ajeno/join-requests/j1/accept", token)).status).toBe(403);
+      expect((await call("GET", "/teams/nada/join-requests", token)).status).toBe(404);
+    });
+
+    it("acepta y rechaza", async () => {
+      const token = await sign();
+      const accepted = await call("POST", "/teams/mio/join-requests/j1/accept", token);
+      expect(accepted.status).toBe(200);
+      expect(await accepted.json()).toEqual({ status: "ACCEPTED" });
+      const rejected = await call("POST", "/teams/mio/join-requests/j2/reject", token);
+      expect(await rejected.json()).toEqual({ status: "REJECTED" });
+    });
+
+    it("responde 404 si la postulación no existe", async () => {
+      expect((await call("POST", "/teams/mio/join-requests/otra/accept", await sign())).status).toBe(404);
     });
   });
 
