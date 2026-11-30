@@ -11,7 +11,7 @@ const Index = () => {
   const { session, message, handleCheckApi } = useSessionActions();
 
   return (
-    <Screen contentStyle={{ justifyContent: "center", alignItems: "center", gap: theme.spacing.s4 }}>
+    <Screen scroll={false} contentStyle={{ justifyContent: "center", alignItems: "center", gap: theme.spacing.s4 }}>
       <Text variant="displayTitle">{t("home.title")}</Text>
       <Text color="mute" align="center">
         {t("home.signedInAs", { email: session?.user.email ?? "" })}

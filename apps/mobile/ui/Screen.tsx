@@ -22,6 +22,7 @@ const useStyles = makeStyles((t) => ({
     alignSelf: "center",
     maxWidth: Platform.OS === "web" ? t.spacing.webContainer : undefined,
   },
+  fixed: { flex: 1 },
 }));
 
 export const Screen = ({ children, scroll = true, edges = ["left", "right"], contentStyle }: ScreenProps) => {
@@ -40,7 +41,7 @@ export const Screen = ({ children, scroll = true, edges = ["left", "right"], con
           {children}
         </ScrollView>
       ) : (
-        <View style={[styles.content, contentStyle]}>{children}</View>
+        <View style={[styles.content, styles.fixed, contentStyle]}>{children}</View>
       )}
     </SafeAreaView>
   );
