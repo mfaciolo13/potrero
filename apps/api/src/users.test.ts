@@ -70,3 +70,18 @@ describe("setRegion", () => {
     expect(update).not.toHaveBeenCalled();
   });
 });
+
+describe("updateName", () => {
+  it("guarda el nombre recortado", async () => {
+    const { store, update } = build({ role: null, regionId: null });
+    expect(await store.updateName("u1", "  Ana Pérez ")).toEqual({ ok: true, name: "Ana Pérez" });
+    expect(update).toHaveBeenCalledWith({ where: { id: "u1" }, data: { name: "Ana Pérez" } });
+  });
+
+  it("rechaza un nombre demasiado corto o largo", async () => {
+    const { store, update } = build({ role: null, regionId: null });
+    expect(await store.updateName("u1", " a ")).toEqual({ ok: false, error: "invalid_name" });
+    expect(await store.updateName("u1", "x".repeat(61))).toEqual({ ok: false, error: "invalid_name" });
+    expect(update).not.toHaveBeenCalled();
+  });
+});

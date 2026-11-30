@@ -38,6 +38,7 @@ const store: UserStore = {
     const row = rows.get(claims.id)!;
     return {
       id: claims.id,
+      name: row.name,
       role: row.role,
       policiesVersion: row.policiesVersion,
       regionId: row.regionId,
@@ -47,6 +48,12 @@ const store: UserStore = {
   },
   async acceptPolicies(userId, version) {
     rows.get(userId)!.policiesVersion = version;
+  },
+  async updateName(userId, name) {
+    const clean = name.trim();
+    if (clean.length < 2) return { ok: false, error: "invalid_name" };
+    rows.get(userId)!.name = clean;
+    return { ok: true, name: clean };
   },
   async setRegion(userId, regionId) {
     if (regionId !== "valida") return { ok: false, error: "invalid_region" };
@@ -74,6 +81,7 @@ describe("authenticate", () => {
       acceptPolicies: (userId, version) => store.acceptPolicies(userId, version),
       chooseRole: (userId, role) => store.chooseRole(userId, role),
       setRegion: (userId, regionId) => store.setRegion(userId, regionId),
+      updateName: (userId, name) => store.updateName(userId, name),
       createTeam: async (userId, name) =>
         name === "Los Pibes"
           ? { ok: true, team: { id: "t1", name, regionId: "valida", inviteCode: "ABCD2345" } }
@@ -138,7 +146,7 @@ describe("authenticate", () => {
   it("acepta un token valido y crea el usuario sin rol", async () => {
     const res = await me(await sign());
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ id: USER_ID, role: null, policiesVersion: null, policiesAccepted: false, currentPoliciesVersion: "2026-11-12", regionId: null, organizerRequestPending: false });
+    expect(await res.json()).toEqual({ id: USER_ID, name: "ana", role: null, policiesVersion: null, policiesAccepted: false, currentPoliciesVersion: "2026-11-12", regionId: null, organizerRequestPending: false });
     expect(rows.get(USER_ID)?.name).toBe("ana");
   });
 
@@ -146,6 +154,7 @@ describe("authenticate", () => {
     rows.get(USER_ID)!.role = "PLAYER";
     expect(await (await me(await sign())).json()).toEqual({
       id: USER_ID,
+      name: "ana",
       role: "PLAYER",
       policiesVersion: null,
       policiesAccepted: false,
@@ -324,6 +333,34 @@ describe("authenticate", () => {
 
     it("responde 404 si la postulación no existe", async () => {
       expect((await call("POST", "/teams/mio/join-requests/otra/accept", await sign())).status).toBe(404);
+    });
+  });
+
+  describe("PATCH /me", () => {
+    const patch = (body: unknown, token?: string) =>
+      fetch(`${baseUrl}/me`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(body),
+      });
+
+    it("exige token", async () => {
+      expect((await patch({ name: "Ana" })).status).toBe(401);
+    });
+
+    it("rechaza un nombre que no es texto o es demasiado corto", async () => {
+      expect((await patch({}, await sign())).status).toBe(400);
+      const res = await patch({ name: " a " }, await sign());
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "invalid_name" });
+    });
+
+    it("guarda el nombre sin espacios sobrantes", async () => {
+      const res = await patch({ name: "  Ana Pérez " }, await sign());
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ name: "Ana Pérez" });
+      expect(rows.get(USER_ID)?.name).toBe("Ana Pérez");
+      rows.get(USER_ID)!.name = "ana";
     });
   });
 

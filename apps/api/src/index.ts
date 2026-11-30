@@ -22,6 +22,7 @@ const app = createApp({
   acceptPolicies: (userId, version) => users.acceptPolicies(userId, version),
   chooseRole: (userId, role) => users.chooseRole(userId, role),
   setRegion: (userId, regionId) => users.setRegion(userId, regionId),
+  updateName: (userId, name) => users.updateName(userId, name),
   createTeam: (userId, name) => teams.createTeam(userId, name),
   listMyTeams: (userId) => teams.listMyTeams(userId),
   listMarket: (userId) => teams.listMarket(userId),

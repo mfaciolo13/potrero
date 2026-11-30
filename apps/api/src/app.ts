@@ -12,7 +12,7 @@ import type {
   MyTeam,
   RespondJoinRequestResult,
 } from "./teams.js";
-import type { ChooseRoleResult, ChosenRole, SetRegionResult } from "./users.js";
+import type { ChooseRoleResult, ChosenRole, SetRegionResult, UpdateNameResult } from "./users.js";
 import type { CurrentPoliciesVersion, GetCurrentPolicies } from "./policies.js";
 
 export interface RegionItem {
@@ -48,6 +48,8 @@ export interface AppDeps {
     requestId: string,
     decision: JoinRequestDecision,
   ) => Promise<RespondJoinRequestResult>;
+  /** Cambia el nombre del usuario. Si no se pasa, PATCH /me no existe. */
+  updateName?: (userId: string, name: string) => Promise<UpdateNameResult>;
   /** Guarda la región del usuario. Si no se pasa, /me/region no existe. */
   setRegion?: (userId: string, regionId: string) => Promise<SetRegionResult>;
   /** Guarda el rol que elige el usuario. Si no se pasa, /me/role no existe. */
@@ -69,6 +71,7 @@ export function createApp({
   acceptPolicies,
   chooseRole,
   setRegion,
+  updateName,
   createTeam,
   listMyTeams,
   listMarket,
@@ -244,6 +247,26 @@ export function createApp({
           },
         );
       }
+    }
+
+    if (updateName) {
+      app.patch("/me", authenticate, async (req, res, next) => {
+        const name = req.body?.name;
+        if (typeof name !== "string") {
+          res.status(400).json({ error: "invalid_name" });
+          return;
+        }
+        try {
+          const result = await updateName(req.user!.id, name);
+          if (!result.ok) {
+            res.status(400).json({ error: result.error });
+            return;
+          }
+          res.status(200).json({ name: result.name });
+        } catch (error) {
+          next(error);
+        }
+      });
     }
 
     if (setRegion) {
