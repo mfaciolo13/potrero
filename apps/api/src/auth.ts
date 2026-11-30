@@ -8,6 +8,7 @@ import type { UserStore } from "./users.js";
 
 export interface AuthUser {
   id: string;
+  name: string;
   role: UserRole | null;
   policiesVersion: string | null;
   regionId: string | null;

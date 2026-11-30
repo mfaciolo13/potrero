@@ -8,11 +8,17 @@ export type ChooseRoleResult = { ok: true } | { ok: false; error: "role_already_
 
 export type SetRegionResult = { ok: true } | { ok: false; error: "invalid_region" };
 
+export const NAME_MIN = 2;
+export const NAME_MAX = 60;
+
+export type UpdateNameResult = { ok: true; name: string } | { ok: false; error: "invalid_name" };
+
 export interface UserStore {
   upsertFromClaims(claims: TokenClaims): Promise<AuthUser & { removed: boolean }>;
   acceptPolicies(userId: string, version: string, at?: Date): Promise<void>;
   chooseRole(userId: string, role: ChosenRole): Promise<ChooseRoleResult>;
   setRegion(userId: string, regionId: string): Promise<SetRegionResult>;
+  updateName(userId: string, name: string): Promise<UpdateNameResult>;
 }
 
 export function displayName(claims: TokenClaims) {
@@ -28,6 +34,7 @@ export function createUserStore(prisma: Pick<PrismaClient, "user" | "organizerRe
         update: {},
         select: {
           id: true,
+          name: true,
           role: true,
           regionId: true,
           policiesVersion: true,
@@ -37,6 +44,7 @@ export function createUserStore(prisma: Pick<PrismaClient, "user" | "organizerRe
       });
       return {
         id: user.id,
+        name: user.name,
         role: user.role,
         policiesVersion: user.policiesVersion,
         regionId: user.regionId,
@@ -74,6 +82,12 @@ export function createUserStore(prisma: Pick<PrismaClient, "user" | "organizerRe
       if (!region) return { ok: false, error: "invalid_region" };
       await prisma.user.update({ where: { id: userId }, data: { regionId } });
       return { ok: true };
+    },
+    async updateName(userId, rawName) {
+      const name = rawName.trim();
+      if (name.length < NAME_MIN || name.length > NAME_MAX) return { ok: false, error: "invalid_name" };
+      await prisma.user.update({ where: { id: userId }, data: { name } });
+      return { ok: true, name };
     },
   };
 }

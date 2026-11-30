@@ -79,6 +79,7 @@ const Navigation = () => {
         <Stack.Protected guard={stage === ACCESS_STAGE.app}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="create-team" />
+          <Stack.Screen name="edit-profile" />
         </Stack.Protected>
         <Stack.Screen name="terms-of-use" />
         <Stack.Screen name="join/[code]" />

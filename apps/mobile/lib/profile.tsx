@@ -5,6 +5,7 @@ import { useAuth } from "./auth";
 
 export type Profile = {
   id: string;
+  name: string;
   role: string | null;
   regionId: string | null;
   organizerRequestPending: boolean;

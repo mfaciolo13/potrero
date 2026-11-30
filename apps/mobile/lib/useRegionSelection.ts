@@ -1,41 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
 import { t } from "@/i18n";
 
 import { apiFetch } from "./api";
 import { useProfile } from "./profile";
-
-export type Region = { id: string; name: string };
+import { useRegions } from "./useRegions";
 
 export const useRegionSelection = () => {
   const { refresh } = useProfile();
-  const [regions, setRegions] = useState<Region[] | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const { regions, loadFailed, retry: handleRetry } = useRegions();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    let cancelled = false;
-    apiFetch("/regions")
-      .then(async (response) => {
-        if (!response.ok) throw new Error(String(response.status));
-        const list = (await response.json()) as Region[];
-        if (!cancelled) setRegions(list);
-      })
-      .catch(() => {
-        if (!cancelled) setLoadFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [attempt]);
-
-  const handleRetry = useCallback(() => {
-    setLoadFailed(false);
-    setAttempt((n) => n + 1);
-  }, []);
 
   const handleSubmit = async () => {
     if (selectedId === null) return;
