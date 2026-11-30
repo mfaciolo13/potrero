@@ -81,6 +81,7 @@ const Navigation = () => {
           <Stack.Screen name="create-team" />
         </Stack.Protected>
         <Stack.Screen name="terms-of-use" />
+        <Stack.Screen name="join/[code]" />
         <Stack.Screen name="privacy" />
         <Stack.Screen name="delete-account" />
         <Stack.Protected guard={__DEV__}>
