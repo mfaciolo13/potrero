@@ -131,3 +131,35 @@ describe("GET /regions", () => {
     }
   });
 });
+
+describe("GET /teams/by-code/:code", () => {
+  const team = { id: "t1", name: "Los Pibes", regionName: "Zona Norte", memberCount: 3 };
+
+  async function conServidor(probar: (baseUrl: string) => Promise<void>) {
+    const findTeamByCode = async (code: string) => (code === "ABCD2345" ? team : null);
+    const server = await new Promise<Server>((resolve) => {
+      const s = createApp({ findTeamByCode }).listen(0, () => resolve(s));
+    });
+    try {
+      await probar(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  }
+
+  it("devuelve el equipo sin pedir sesión", async () => {
+    await conServidor(async (baseUrl) => {
+      const res = await fetch(`${baseUrl}/teams/by-code/ABCD2345`);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual(team);
+    });
+  });
+
+  it("responde 404 si el código no existe", async () => {
+    await conServidor(async (baseUrl) => {
+      const res = await fetch(`${baseUrl}/teams/by-code/NADA`);
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({ error: "team_not_found" });
+    });
+  });
+});

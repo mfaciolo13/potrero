@@ -271,3 +271,31 @@ describe("respondToJoinRequest", () => {
     expect(requestUpdate).not.toHaveBeenCalled();
   });
 });
+
+describe("findByInviteCode", () => {
+  const dbFor = (team: object | null) => {
+    const findUnique = vi.fn<(args: { where: { inviteCode: string } }) => Promise<object | null>>(async () => team);
+    return { store: createTeamStore({ team: { findUnique } } as never), findUnique };
+  };
+
+  it("busca sin importar mayúsculas ni espacios y devuelve los datos públicos del equipo", async () => {
+    const { store, findUnique } = dbFor({
+      id: "t1",
+      name: "Los Pibes",
+      region: { name: "Zona Norte" },
+      members: [{ id: "m1" }, { id: "m2" }],
+    });
+    expect(await store.findByInviteCode(" abcd2345 ")).toEqual({
+      id: "t1",
+      name: "Los Pibes",
+      regionName: "Zona Norte",
+      memberCount: 2,
+    });
+    expect(findUnique.mock.calls[0]![0].where).toEqual({ inviteCode: "ABCD2345" });
+  });
+
+  it("devuelve null si el código no existe", async () => {
+    const { store } = dbFor(null);
+    expect(await store.findByInviteCode("NOEXISTE")).toBeNull();
+  });
+});
