@@ -1,7 +1,7 @@
 import { hasAcceptedPolicies } from "@potrero/domain";
 import cors from "cors";
 import express, { type RequestHandler } from "express";
-import type { ChooseRoleResult, ChosenRole } from "./users.js";
+import type { ChooseRoleResult, ChosenRole, SetRegionResult } from "./users.js";
 import type { CurrentPoliciesVersion, GetCurrentPolicies } from "./policies.js";
 
 export interface RegionItem {
@@ -18,6 +18,8 @@ export interface AppDeps {
   listRegions?: () => Promise<RegionItem[]>;
   /** Lee la versión vigente de las políticas con su texto. Si no se pasa, /policies/current no existe. */
   currentPolicies?: GetCurrentPolicies;
+  /** Guarda la región del usuario. Si no se pasa, /me/region no existe. */
+  setRegion?: (userId: string, regionId: string) => Promise<SetRegionResult>;
   /** Guarda el rol que elige el usuario. Si no se pasa, /me/role no existe. */
   chooseRole?: (userId: string, role: ChosenRole) => Promise<ChooseRoleResult>;
   /** Guarda que el usuario aceptó las políticas. Si no se pasa, /me/accept-policies no existe. */
@@ -36,6 +38,7 @@ export function createApp({
   listRegions,
   acceptPolicies,
   chooseRole,
+  setRegion,
   corsOrigins = [],
 }: AppDeps = {}) {
   const app = express();
@@ -92,6 +95,26 @@ export function createApp({
         next(error);
       }
     });
+
+    if (setRegion) {
+      app.put("/me/region", authenticate, async (req, res, next) => {
+        const regionId = req.body?.regionId;
+        if (typeof regionId !== "string" || regionId === "") {
+          res.status(400).json({ error: "invalid_region" });
+          return;
+        }
+        try {
+          const result = await setRegion(req.user!.id, regionId);
+          if (!result.ok) {
+            res.status(400).json({ error: result.error });
+            return;
+          }
+          res.status(200).json({ regionId });
+        } catch (error) {
+          next(error);
+        }
+      });
+    }
 
     if (chooseRole) {
       app.post("/me/role", authenticate, async (req, res, next) => {

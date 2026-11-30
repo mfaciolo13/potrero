@@ -19,6 +19,7 @@ const app = createApp({
   authenticate: authenticate(createTokenVerifier(env.SUPABASE_URL), users),
   acceptPolicies: (userId, version) => users.acceptPolicies(userId, version),
   chooseRole: (userId, role) => users.chooseRole(userId, role),
+  setRegion: (userId, regionId) => users.setRegion(userId, regionId),
 });
 
 app.listen(env.PORT, () => {

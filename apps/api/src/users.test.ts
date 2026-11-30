@@ -6,6 +6,7 @@ type Row = { role: string | null; regionId: string | null };
 const build = (row: Row, pending = false) => {
   const state = { ...row };
   const create = vi.fn(async () => ({}));
+  const update = vi.fn(async () => ({}));
   const prisma = {
     user: {
       updateMany: async ({ where }: { where: { role: null } }) => {
@@ -14,10 +15,12 @@ const build = (row: Row, pending = false) => {
         return { count: 1 };
       },
       findUniqueOrThrow: async () => state,
+      update,
     },
+    region: { findFirst: async ({ where }: { where: { id: string } }) => (where.id === "reg1" ? { id: "reg1" } : null) },
     organizerRequest: { findFirst: async () => (pending ? { id: "r1" } : null), create },
   };
-  return { store: createUserStore(prisma as never), state, create };
+  return { store: createUserStore(prisma as never), state, create, update };
 };
 
 describe("chooseRole", () => {
@@ -51,5 +54,19 @@ describe("chooseRole", () => {
     const { store, create } = build({ role: null, regionId: null });
     expect(await store.chooseRole("u1", "ORGANIZER")).toEqual({ ok: false, error: "region_required" });
     expect(create).not.toHaveBeenCalled();
+  });
+});
+
+describe("setRegion", () => {
+  it("guarda una región del catálogo", async () => {
+    const { store, update } = build({ role: null, regionId: null });
+    expect(await store.setRegion("u1", "reg1")).toEqual({ ok: true });
+    expect(update).toHaveBeenCalledWith({ where: { id: "u1" }, data: { regionId: "reg1" } });
+  });
+
+  it("rechaza una región que no existe o está inactiva", async () => {
+    const { store, update } = build({ role: null, regionId: null });
+    expect(await store.setRegion("u1", "otra")).toEqual({ ok: false, error: "invalid_region" });
+    expect(update).not.toHaveBeenCalled();
   });
 });

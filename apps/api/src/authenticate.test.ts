@@ -30,22 +30,28 @@ const sign = (
 
 const rows = new Map<
   string,
-  { role: "PLAYER" | null; removed: boolean; name: string; policiesVersion: string | null }
+  { role: "PLAYER" | null; removed: boolean; name: string; policiesVersion: string | null; regionId: string | null }
 >();
 const store: UserStore = {
   async upsertFromClaims(claims) {
-    if (!rows.has(claims.id)) rows.set(claims.id, { role: null, removed: false, name: displayName(claims), policiesVersion: null });
+    if (!rows.has(claims.id)) rows.set(claims.id, { role: null, removed: false, name: displayName(claims), policiesVersion: null, regionId: null });
     const row = rows.get(claims.id)!;
     return {
       id: claims.id,
       role: row.role,
       policiesVersion: row.policiesVersion,
+      regionId: row.regionId,
       organizerRequestPending: false,
       removed: row.removed,
     };
   },
   async acceptPolicies(userId, version) {
     rows.get(userId)!.policiesVersion = version;
+  },
+  async setRegion(userId, regionId) {
+    if (regionId !== "valida") return { ok: false, error: "invalid_region" };
+    rows.get(userId)!.regionId = regionId;
+    return { ok: true };
   },
   async chooseRole(userId, role) {
     const row = rows.get(userId)!;
@@ -67,6 +73,7 @@ describe("authenticate", () => {
       currentPoliciesVersion: async () => CURRENT_POLICIES_VERSION,
       acceptPolicies: (userId, version) => store.acceptPolicies(userId, version),
       chooseRole: (userId, role) => store.chooseRole(userId, role),
+      setRegion: (userId, regionId) => store.setRegion(userId, regionId),
     });
     await new Promise<void>((resolve) => {
       server = app.listen(0, () => resolve());
@@ -111,7 +118,7 @@ describe("authenticate", () => {
   it("acepta un token valido y crea el usuario sin rol", async () => {
     const res = await me(await sign());
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ id: USER_ID, role: null, policiesVersion: null, policiesAccepted: false, currentPoliciesVersion: "2026-11-12", organizerRequestPending: false });
+    expect(await res.json()).toEqual({ id: USER_ID, role: null, policiesVersion: null, policiesAccepted: false, currentPoliciesVersion: "2026-11-12", regionId: null, organizerRequestPending: false });
     expect(rows.get(USER_ID)?.name).toBe("ana");
   });
 
@@ -123,6 +130,7 @@ describe("authenticate", () => {
       policiesVersion: null,
       policiesAccepted: false,
       currentPoliciesVersion: "2026-11-12",
+      regionId: null,
       organizerRequestPending: false,
     });
   });
@@ -168,6 +176,36 @@ describe("authenticate", () => {
     expect((await accept(token, { version: "2026-11-12" })).status).toBe(400);
     expect((await accept(token, { version: "2026-12-01" })).status).toBe(200);
     expect(rows.get(USER_ID)?.policiesVersion).toBe("2026-12-01");
+  });
+
+  describe("PUT /me/region", () => {
+    const put = (body: unknown, token?: string) =>
+      fetch(`${baseUrl}/me/region`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(body),
+      });
+
+    it("exige token", async () => {
+      expect((await put({ regionId: "valida" })).status).toBe(401);
+    });
+
+    it("rechaza un pedido sin región", async () => {
+      expect((await put({}, await sign())).status).toBe(400);
+    });
+
+    it("rechaza una región que no está en el catálogo", async () => {
+      const res = await put({ regionId: "otra" }, await sign());
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "invalid_region" });
+    });
+
+    it("guarda la región elegida", async () => {
+      const token = await sign();
+      expect((await put({ regionId: "valida" }, token)).status).toBe(200);
+      expect(rows.get(USER_ID)?.regionId).toBe("valida");
+      rows.get(USER_ID)!.regionId = null;
+    });
   });
 
   describe("POST /me/role", () => {

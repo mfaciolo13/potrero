@@ -10,6 +10,7 @@ export interface AuthUser {
   id: string;
   role: UserRole | null;
   policiesVersion: string | null;
+  regionId: string | null;
   organizerRequestPending: boolean;
 }
 
