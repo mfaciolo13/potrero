@@ -10,6 +10,7 @@ import type {
   ListJoinRequestsResult,
   MarketTeam,
   MyTeam,
+  TeamPreview,
   RespondJoinRequestResult,
 } from "./teams.js";
 import type { ChooseRoleResult, ChosenRole, SetRegionResult } from "./users.js";
@@ -48,6 +49,8 @@ export interface AppDeps {
     requestId: string,
     decision: JoinRequestDecision,
   ) => Promise<RespondJoinRequestResult>;
+  /** Busca un equipo por su código de invitación, sin pedir sesión. Si no se pasa, /teams/by-code/:code no existe. */
+  findTeamByCode?: (code: string) => Promise<TeamPreview | null>;
   /** Guarda la región del usuario. Si no se pasa, /me/region no existe. */
   setRegion?: (userId: string, regionId: string) => Promise<SetRegionResult>;
   /** Guarda el rol que elige el usuario. Si no se pasa, /me/role no existe. */
@@ -66,6 +69,7 @@ export function createApp({
   currentPoliciesVersion,
   currentPolicies,
   listRegions,
+  findTeamByCode,
   acceptPolicies,
   chooseRole,
   setRegion,
@@ -102,6 +106,21 @@ export function createApp({
     app.get("/regions", async (_req, res, next) => {
       try {
         res.status(200).json(await listRegions());
+      } catch (error) {
+        next(error);
+      }
+    });
+  }
+
+  if (findTeamByCode) {
+    app.get("/teams/by-code/:code", async (req, res, next) => {
+      try {
+        const team = await findTeamByCode(String(req.params.code));
+        if (!team) {
+          res.status(404).json({ error: "team_not_found" });
+          return;
+        }
+        res.status(200).json(team);
       } catch (error) {
         next(error);
       }

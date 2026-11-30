@@ -51,9 +51,17 @@ export type RespondJoinRequestResult =
 
 export type JoinRequestDecision = "ACCEPTED" | "REJECTED";
 
+export interface TeamPreview {
+  id: string;
+  name: string;
+  regionName: string;
+  memberCount: number;
+}
+
 export interface TeamStore {
   createTeam(userId: string, name: string): Promise<CreateTeamResult>;
   listMyTeams(userId: string): Promise<MyTeam[]>;
+  findByInviteCode(code: string): Promise<TeamPreview | null>;
   listMarket(userId: string): Promise<MarketTeam[]>;
   requestToJoin(userId: string, teamId: string): Promise<JoinRequestResult>;
   cancelJoinRequest(userId: string, teamId: string): Promise<CancelJoinRequestResult>;
@@ -105,6 +113,20 @@ export function createTeamStore(prisma: Pick<PrismaClient, "user" | "team" | "te
         }
       }
       throw new Error("No se pudo generar un código de invitación único");
+    },
+
+    async findByInviteCode(code) {
+      const team = await prisma.team.findUnique({
+        where: { inviteCode: code.trim().toUpperCase() },
+        select: {
+          id: true,
+          name: true,
+          region: { select: { name: true } },
+          members: { where: { leftAt: null }, select: { id: true } },
+        },
+      });
+      if (!team) return null;
+      return { id: team.id, name: team.name, regionName: team.region.name, memberCount: team.members.length };
     },
 
     async listMyTeams(userId) {
