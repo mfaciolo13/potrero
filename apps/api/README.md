@@ -37,6 +37,7 @@ El modelo completo, con diagramas y las reglas de negocio que refleja, está en 
 | `db:migrate` | Crea y aplica una migración en desarrollo (`prisma migrate dev`) |
 | `db:deploy` | Aplica las migraciones pendientes sin crear nuevas (`prisma migrate deploy`) |
 | `db:publish-policies` | Publica una versión de las políticas y la deja como vigente: `npm run db:publish-policies -- 2026-12-01 politicas.json`, donde el JSON trae `terms`, `privacy` y `accountDeletion` con `title`, `intro` y `sections`. No requiere deploy de la API ni build de la app. Usa `DIRECT_URL` |
+| `db:seed:regions` | Carga el catálogo inicial de regiones (`INITIAL_REGIONS` en `src/seeds/seedRegions.ts`). Se puede correr más de una vez sin duplicar. Usa `DIRECT_URL` |
 | `db:seed:organizer` | Da el rol de organizador a la cuenta con ese mail: `npm run db:seed:organizer -- mail@ejemplo.com`. Usa `DIRECT_URL` y la cuenta tiene que existir en Supabase |
 
 Como la base es compartida, cuidá estos puntos:

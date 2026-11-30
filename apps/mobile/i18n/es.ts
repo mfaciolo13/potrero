@@ -44,6 +44,18 @@ export const es = {
     message: "Revisá tu conexión e intentá de nuevo. Si el problema sigue, cerrá sesión y volvé a entrar.",
     retry: "Reintentar",
   },
+  region: {
+    title: "¿Dónde jugás?",
+    subtitle: "Tu región define en qué torneos podés anotarte.",
+    label: "Región",
+    hint: "Después del alta podés cambiarla desde tu perfil.",
+    continue: "Continuar",
+    errors: {
+      loadFailed: "No pudimos cargar las regiones.",
+      retry: "Reintentar",
+      saveFailed: "No pudimos guardar tu región. Probá de nuevo.",
+    },
+  },
   role: {
     title: "¿Qué vas a hacer?",
     subtitle: "Un organizador no juega en los torneos.",
