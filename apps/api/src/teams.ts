@@ -34,12 +34,36 @@ export type JoinRequestResult =
 
 export type CancelJoinRequestResult = { ok: true } | { ok: false; error: "no_pending_request" };
 
+export interface PendingJoinRequest {
+  id: string;
+  userId: string;
+  name: string;
+  createdAt: Date;
+}
+
+export type ListJoinRequestsResult =
+  | { ok: true; requests: PendingJoinRequest[] }
+  | { ok: false; error: "team_not_found" | "not_captain" };
+
+export type RespondJoinRequestResult =
+  | { ok: true }
+  | { ok: false; error: "team_not_found" | "not_captain" | "request_not_found" };
+
+export type JoinRequestDecision = "ACCEPTED" | "REJECTED";
+
 export interface TeamStore {
   createTeam(userId: string, name: string): Promise<CreateTeamResult>;
   listMyTeams(userId: string): Promise<MyTeam[]>;
   listMarket(userId: string): Promise<MarketTeam[]>;
   requestToJoin(userId: string, teamId: string): Promise<JoinRequestResult>;
   cancelJoinRequest(userId: string, teamId: string): Promise<CancelJoinRequestResult>;
+  listJoinRequests(userId: string, teamId: string): Promise<ListJoinRequestsResult>;
+  respondToJoinRequest(
+    userId: string,
+    teamId: string,
+    requestId: string,
+    decision: JoinRequestDecision,
+  ): Promise<RespondJoinRequestResult>;
 }
 
 export const generateInviteCode = () =>
@@ -48,7 +72,13 @@ export const generateInviteCode = () =>
 const isUniqueViolation = (error: unknown) =>
   typeof error === "object" && error !== null && (error as { code?: string }).code === "P2002";
 
-export function createTeamStore(prisma: Pick<PrismaClient, "user" | "team" | "joinRequest" | "registeredPlayer">): TeamStore {
+async function captainCheck(prisma: Pick<PrismaClient, "team">, userId: string, teamId: string) {
+  const team = await prisma.team.findUnique({ where: { id: teamId }, select: { captainId: true } });
+  if (!team) return "team_not_found" as const;
+  return team.captainId === userId ? null : ("not_captain" as const);
+}
+
+export function createTeamStore(prisma: Pick<PrismaClient, "user" | "team" | "teamMember" | "joinRequest" | "registeredPlayer" | "$transaction">): TeamStore {
   return {
     async createTeam(userId, rawName) {
       const name = rawName.trim();
@@ -159,6 +189,45 @@ export function createTeamStore(prisma: Pick<PrismaClient, "user" | "team" | "jo
         data: { status: "CANCELLED" },
       });
       return count > 0 ? { ok: true } : { ok: false, error: "no_pending_request" };
+    },
+
+    async listJoinRequests(userId, teamId) {
+      const denied = await captainCheck(prisma, userId, teamId);
+      if (denied) return { ok: false, error: denied };
+
+      const rows = await prisma.joinRequest.findMany({
+        where: { teamId, status: "PENDING" },
+        orderBy: { createdAt: "asc" },
+        select: { id: true, createdAt: true, user: { select: { id: true, name: true } } },
+      });
+      return {
+        ok: true,
+        requests: rows.map((row) => ({ id: row.id, userId: row.user.id, name: row.user.name, createdAt: row.createdAt })),
+      };
+    },
+
+    async respondToJoinRequest(userId, teamId, requestId, decision) {
+      const denied = await captainCheck(prisma, userId, teamId);
+      if (denied) return { ok: false, error: denied };
+
+      return prisma.$transaction(async (tx) => {
+        const request = await tx.joinRequest.findFirst({
+          where: { id: requestId, teamId, status: "PENDING" },
+          select: { userId: true },
+        });
+        if (!request) return { ok: false, error: "request_not_found" } as const;
+
+        await tx.joinRequest.update({
+          where: { id: requestId },
+          data: { status: decision, respondedById: userId, respondedAt: new Date() },
+        });
+
+        if (decision === "ACCEPTED") {
+          const member = await tx.teamMember.findFirst({ where: { teamId, userId: request.userId, leftAt: null } });
+          if (!member) await tx.teamMember.create({ data: { teamId, userId: request.userId } });
+        }
+        return { ok: true } as const;
+      });
     },
   };
 }

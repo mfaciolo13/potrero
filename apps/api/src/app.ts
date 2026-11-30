@@ -5,9 +5,12 @@ import { requireRole } from "./auth.js";
 import type {
   CancelJoinRequestResult,
   CreateTeamResult,
+  JoinRequestDecision,
   JoinRequestResult,
+  ListJoinRequestsResult,
   MarketTeam,
   MyTeam,
+  RespondJoinRequestResult,
 } from "./teams.js";
 import type { ChooseRoleResult, ChosenRole, SetRegionResult } from "./users.js";
 import type { CurrentPoliciesVersion, GetCurrentPolicies } from "./policies.js";
@@ -36,6 +39,15 @@ export interface AppDeps {
   requestToJoin?: (userId: string, teamId: string) => Promise<JoinRequestResult>;
   /** Cancela la postulación pendiente del usuario. Si no se pasa, DELETE /teams/:id/join-requests/mine no existe. */
   cancelJoinRequest?: (userId: string, teamId: string) => Promise<CancelJoinRequestResult>;
+  /** Lista las postulaciones pendientes de un equipo, solo para su capitán. */
+  listJoinRequests?: (userId: string, teamId: string) => Promise<ListJoinRequestsResult>;
+  /** Acepta o rechaza una postulación, solo para el capitán del equipo. */
+  respondToJoinRequest?: (
+    userId: string,
+    teamId: string,
+    requestId: string,
+    decision: JoinRequestDecision,
+  ) => Promise<RespondJoinRequestResult>;
   /** Guarda la región del usuario. Si no se pasa, /me/region no existe. */
   setRegion?: (userId: string, regionId: string) => Promise<SetRegionResult>;
   /** Guarda el rol que elige el usuario. Si no se pasa, /me/role no existe. */
@@ -62,6 +74,8 @@ export function createApp({
   listMarket,
   requestToJoin,
   cancelJoinRequest,
+  listJoinRequests,
+  respondToJoinRequest,
   corsOrigins = [],
 }: AppDeps = {}) {
   const app = express();
@@ -187,6 +201,49 @@ export function createApp({
           next(error);
         }
       });
+    }
+
+    if (listJoinRequests) {
+      app.get("/teams/:teamId/join-requests", authenticate, requireRole("PLAYER"), async (req, res, next) => {
+        try {
+          const result = await listJoinRequests(req.user!.id, String(req.params.teamId));
+          if (!result.ok) {
+            res.status(result.error === "not_captain" ? 403 : 404).json({ error: result.error });
+            return;
+          }
+          res.status(200).json(result.requests);
+        } catch (error) {
+          next(error);
+        }
+      });
+    }
+
+    if (respondToJoinRequest) {
+      const decisions = { accept: "ACCEPTED", reject: "REJECTED" } as const;
+      for (const [action, decision] of Object.entries(decisions)) {
+        app.post(
+          `/teams/:teamId/join-requests/:requestId/${action}`,
+          authenticate,
+          requireRole("PLAYER"),
+          async (req, res, next) => {
+            try {
+              const result = await respondToJoinRequest(
+                req.user!.id,
+                String(req.params.teamId),
+                String(req.params.requestId),
+                decision,
+              );
+              if (!result.ok) {
+                res.status(result.error === "not_captain" ? 403 : 404).json({ error: result.error });
+                return;
+              }
+              res.status(200).json({ status: decision });
+            } catch (error) {
+              next(error);
+            }
+          },
+        );
+      }
     }
 
     if (setRegion) {
