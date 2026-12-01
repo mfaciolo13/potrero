@@ -1,4 +1,5 @@
-import { useRouter } from "expo-router";
+import { Link, useRouter } from "expo-router";
+import { Pressable } from "react-native";
 
 import { t } from "@/i18n";
 import { useMyTournaments } from "@/lib/useMyTournaments";
@@ -36,18 +37,25 @@ const Tournaments = () => {
       )}
       {tournaments?.length === 0 && <Text color="mute">{t("tournaments.empty")}</Text>}
       {tournaments?.map((tournament) => (
-        <Card key={tournament.id} style={styles.card}>
-          <Text variant="title">{tournament.name}</Text>
-          <Text variant="secondary" color="mute">
-            {t("tournaments.summary", {
-              format: tournament.format,
-              legs: tournament.legs,
-              date: tournament.startDate,
-              count: tournament.teamCount,
-            })}
-          </Text>
-          <Chip label={t("tournaments.registrationOpen")} tone="ok" />
-        </Card>
+        <Link key={tournament.id} href={{ pathname: "/organize/[id]", params: { id: tournament.id } }} asChild>
+          <Pressable accessibilityRole="button">
+            <Card style={styles.card}>
+              <Text variant="title">{tournament.name}</Text>
+              <Text variant="secondary" color="mute">
+                {t("tournaments.summary", {
+                  format: tournament.format,
+                  legs: tournament.legs,
+                  date: tournament.startDate,
+                  count: tournament.teamCount,
+                })}
+              </Text>
+              <Chip
+                label={t(tournament.status === "REGISTRATION" ? "tournaments.registrationOpen" : "tournaments.inProgress")}
+                tone="ok"
+              />
+            </Card>
+          </Pressable>
+        </Link>
       ))}
     </Screen>
   );

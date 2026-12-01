@@ -2,6 +2,7 @@ import { hasAcceptedPolicies } from "@potrero/domain";
 import cors from "cors";
 import express, { type RequestHandler } from "express";
 import { requireRole } from "./auth.js";
+import type { GenerateFixtureResult, ManagedTournament } from "./fixtures.js";
 import type {
   CreateTournamentResult,
   OpenTournament,
@@ -70,6 +71,10 @@ export interface AppDeps {
   getTournament?: (userId: string, tournamentId: string) => Promise<TournamentDetail | null>;
   /** Inscribe un equipo en un torneo, solo para su capitán. Si no se pasa, POST /tournaments/:id/registrations no existe. */
   registerTeam?: (userId: string, tournamentId: string, teamId: string) => Promise<RegisterTeamResult>;
+  /** Trae un torneo del organizador con equipos y fixture. Si no se pasa, GET /tournaments/:id/manage no existe. */
+  getManagedTournament?: (userId: string, tournamentId: string) => Promise<ManagedTournament | "not_organizer" | null>;
+  /** Genera el fixture de liga del torneo. Si no se pasa, POST /tournaments/:id/fixture no existe. */
+  generateFixture?: (userId: string, tournamentId: string) => Promise<GenerateFixtureResult>;
   /** Guarda la región del usuario. Si no se pasa, /me/region no existe. */
   setRegion?: (userId: string, regionId: string) => Promise<SetRegionResult>;
   /** Guarda el rol que elige el usuario. Si no se pasa, /me/role no existe. */
@@ -98,6 +103,8 @@ export function createApp({
   listOpenTournaments,
   getTournament,
   registerTeam,
+  getManagedTournament,
+  generateFixture,
   createTeam,
   listMyTeams,
   listMarket,
@@ -345,6 +352,41 @@ export function createApp({
             return;
           }
           res.status(201).json({ status: "ACTIVE" });
+        } catch (error) {
+          next(error);
+        }
+      });
+    }
+
+    if (getManagedTournament) {
+      app.get("/tournaments/:tournamentId/manage", authenticate, requireRole("ORGANIZER"), async (req, res, next) => {
+        try {
+          const tournament = await getManagedTournament(req.user!.id, String(req.params.tournamentId));
+          if (tournament === null) {
+            res.status(404).json({ error: "tournament_not_found" });
+            return;
+          }
+          if (tournament === "not_organizer") {
+            res.status(403).json({ error: "not_organizer" });
+            return;
+          }
+          res.status(200).json(tournament);
+        } catch (error) {
+          next(error);
+        }
+      });
+    }
+
+    if (generateFixture) {
+      app.post("/tournaments/:tournamentId/fixture", authenticate, requireRole("ORGANIZER"), async (req, res, next) => {
+        try {
+          const result = await generateFixture(req.user!.id, String(req.params.tournamentId));
+          if (!result.ok) {
+            const status = result.error === "tournament_not_found" ? 404 : result.error === "not_organizer" ? 403 : 409;
+            res.status(status).json({ error: result.error });
+            return;
+          }
+          res.status(201).json({ matchdays: result.matchdays, matches: result.matches, excluded: result.excluded });
         } catch (error) {
           next(error);
         }

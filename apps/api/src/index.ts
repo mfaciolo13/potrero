@@ -3,6 +3,7 @@ import { authenticate } from "./auth.js";
 import { prisma } from "./db.js";
 import { env } from "./env.js";
 import { createCurrentPolicies, createCurrentPoliciesVersion } from "./policies.js";
+import { createFixtureStore } from "./fixtures.js";
 import { createTeamStore } from "./teams.js";
 import { createTournamentStore } from "./tournaments.js";
 import { createTokenVerifier } from "./tokens.js";
@@ -11,6 +12,7 @@ import { createUserStore } from "./users.js";
 const users = createUserStore(prisma);
 const teams = createTeamStore(prisma);
 const tournaments = createTournamentStore(prisma);
+const fixtures = createFixtureStore(prisma);
 
 const app = createApp({
   pingDb: async () => {
@@ -28,6 +30,8 @@ const app = createApp({
   updateName: (userId, name) => users.updateName(userId, name),
   createTournament: (userId, input) => tournaments.createTournament(userId, input),
   listMyTournaments: (userId) => tournaments.listMine(userId),
+  getManagedTournament: (userId, tournamentId) => fixtures.getManaged(userId, tournamentId),
+  generateFixture: (userId, tournamentId) => fixtures.generate(userId, tournamentId),
   listOpenTournaments: (userId) => tournaments.listOpen(userId),
   getTournament: (userId, tournamentId) => tournaments.getDetail(userId, tournamentId),
   registerTeam: (userId, tournamentId, teamId) => tournaments.registerTeam(userId, tournamentId, teamId),
