@@ -8,7 +8,7 @@ Registro de lo que se comprometió y lo que se hizo en cada sprint, con los punt
 | --- | --- | --- | --- |
 | 0 | 30/10 al 2/11 | 23 | Cerró completo. |
 | 1 | 3/11 al 16/11 | 26 | Cerró completo. |
-| 2 | 17/11 al 30/11 | 19, y 3 más en revisión | Ver el detalle de abajo. |
+| 2 | 17/11 al 30/11 | 22.5, y 1 más pendiente de merge | Ver el detalle de abajo. |
 
 La velocity de los dos primeros sprints fue de 23 a 26 puntos. Es el número que hay que usar para planificar, no el de lo que se carga en el board.
 
@@ -20,9 +20,9 @@ Se planificó con 30 puntos: 20 para mí y 10 para Amiel. Después se sumaron ta
 
 Amiel no avanzó ninguna de sus 6 tareas (10 puntos) y el 30/11 las reasigné a mi nombre. Las hice en este orden: seed de regiones, declarar la región, crear un equipo, postularse, aceptar o rechazar postulaciones, compartir el link y editar el perfil.
 
-**Hecho (19 puntos):** RF-04 región, RF-05 rol, RF-10 crear equipo, RF-11 postularse, RF-12 aceptar o rechazar, la migración de la lógica de fixture a `packages/domain`, el despliegue web, las versiones de las políticas en la base, TestFlight, el seed de regiones, el seed de organizador, el logo y la carga animada, el diseño en Figma de DNI, selfie y editar perfil, y dos arreglos chicos.
+**Hecho (22.5 puntos):** RF-04 región, RF-05 rol, RF-10 crear equipo, RF-11 postularse, RF-12 aceptar o rechazar, RF-13 compartir el link, RF-42 editar el perfil, la migración de la lógica de fixture a `packages/domain`, el despliegue web, las versiones de las políticas en la base, TestFlight, el seed de regiones, el seed de organizador, el logo y la carga animada, el diseño en Figma de DNI, selfie y editar perfil, la documentación de velocity y dos arreglos chicos.
 
-**En revisión (3 puntos):** RF-13 compartir el link (#51) y RF-42 editar el perfil (#80), con PR abierto.
+**Pendiente de merge (1 punto):** dos arreglos que salieron de probar en el teléfono, en el PR #162.
 
 **Pasó al Sprint 3 (12 puntos):** RF-03 verificar identidad con DNI y selfie, RF-06 consultar sin cuenta, RF-14 inscribir el equipo a un torneo y RF-15 crear un torneo. No se empezaron.
 
