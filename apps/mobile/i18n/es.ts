@@ -16,7 +16,6 @@ export const es = {
     regionLabel: "Región",
     regionHint: "Define en qué torneos podés anotarte.",
     save: "Guardar cambios",
-    cancel: "Cancelar",
     errors: {
       invalidName: "El nombre tiene que tener entre 2 y 60 caracteres.",
       saveFailed: "No pudimos guardar los cambios. Probá de nuevo.",
@@ -68,7 +67,6 @@ export const es = {
     regionHint: "El equipo solo puede inscribirse en torneos de tu región. Para cambiarla, editá tu perfil.",
     captainNote: "Quedás como capitán: aceptás postulaciones, inscribís al equipo y avisás los pagos.",
     submit: "Crear equipo",
-    back: "Volver",
     errors: {
       invalidName: "El nombre tiene que tener entre 2 y 40 caracteres.",
       saveFailed: "No pudimos crear el equipo. Probá de nuevo.",

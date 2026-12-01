@@ -1,7 +1,9 @@
 import { StatusBar } from "expo-status-bar";
-import { View } from "react-native";
+import type { ReactNode } from "react";
+import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { t } from "@/i18n";
 import { makeStyles } from "@/theme";
 
 import { Text } from "./Text";
@@ -44,12 +46,27 @@ const useStyles = makeStyles((t) => ({
     borderRadius: DOT / 2,
     backgroundColor: t.colors.lime,
   },
+  top: {
+    position: "absolute",
+    left: t.spacing.s4,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: t.spacing.s3,
+  },
+  back: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: t.colors.onPitchGlass,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   title: { fontSize: 36, lineHeight: 38, marginTop: t.spacing.s14 - t.spacing.s2 },
 }));
 
-type PitchHeaderProps = { title: string; subtitle: string };
+type PitchHeaderProps = { title: string; subtitle: string; onBack?: () => void; badge?: ReactNode };
 
-export const PitchHeader = ({ title, subtitle }: PitchHeaderProps) => {
+export const PitchHeader = ({ title, subtitle, onBack, badge }: PitchHeaderProps) => {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
 
@@ -59,6 +76,18 @@ export const PitchHeader = ({ title, subtitle }: PitchHeaderProps) => {
       <View style={styles.circle} />
       <View style={styles.line} />
       <View style={styles.dot} />
+      {(onBack || badge) && (
+        <View style={[styles.top, { top: insets.top + 12 }]}>
+          {onBack && (
+            <Pressable accessibilityRole="button" accessibilityLabel={t("navigation.back")} onPress={onBack} style={styles.back}>
+              <Text variant="title" color="onPitch">
+                ‹
+              </Text>
+            </Pressable>
+          )}
+          {badge}
+        </View>
+      )}
       <Text variant="displayTitle" color="onPitch" style={styles.title}>
         {title}
       </Text>
