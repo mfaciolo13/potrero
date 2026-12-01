@@ -2,6 +2,7 @@ import { hasAcceptedPolicies } from "@potrero/domain";
 import cors from "cors";
 import express, { type RequestHandler } from "express";
 import { requireRole } from "./auth.js";
+import type { CreateTournamentResult, TournamentSummary } from "./tournaments.js";
 import type {
   CancelJoinRequestResult,
   CreateTeamResult,
@@ -53,6 +54,10 @@ export interface AppDeps {
   updateName?: (userId: string, name: string) => Promise<UpdateNameResult>;
   /** Busca un equipo por su código de invitación, sin pedir sesión. Si no se pasa, /teams/by-code/:code no existe. */
   findTeamByCode?: (code: string) => Promise<TeamPreview | null>;
+  /** Crea un torneo del organizador en su región. Si no se pasa, POST /tournaments no existe. */
+  createTournament?: (userId: string, input: unknown) => Promise<CreateTournamentResult>;
+  /** Lista los torneos del organizador. Si no se pasa, GET /tournaments/mine no existe. */
+  listMyTournaments?: (userId: string) => Promise<TournamentSummary[]>;
   /** Guarda la región del usuario. Si no se pasa, /me/region no existe. */
   setRegion?: (userId: string, regionId: string) => Promise<SetRegionResult>;
   /** Guarda el rol que elige el usuario. Si no se pasa, /me/role no existe. */
@@ -76,6 +81,8 @@ export function createApp({
   chooseRole,
   setRegion,
   updateName,
+  createTournament,
+  listMyTournaments,
   createTeam,
   listMyTeams,
   listMarket,
@@ -266,6 +273,32 @@ export function createApp({
           },
         );
       }
+    }
+
+    if (listMyTournaments) {
+      app.get("/tournaments/mine", authenticate, requireRole("ORGANIZER"), async (req, res, next) => {
+        try {
+          res.status(200).json(await listMyTournaments(req.user!.id));
+        } catch (error) {
+          next(error);
+        }
+      });
+    }
+
+    if (createTournament) {
+      app.post("/tournaments", authenticate, requireRole("ORGANIZER"), async (req, res, next) => {
+        try {
+          const result = await createTournament(req.user!.id, req.body);
+          if (!result.ok) {
+            const body = result.error === "invalid_tournament" ? { error: result.error, field: result.field } : { error: result.error };
+            res.status(result.error === "invalid_tournament" ? 400 : 409).json(body);
+            return;
+          }
+          res.status(201).json(result.tournament);
+        } catch (error) {
+          next(error);
+        }
+      });
     }
 
     if (updateName) {
