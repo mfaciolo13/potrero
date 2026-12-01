@@ -3,24 +3,25 @@ import { Link } from "expo-router";
 import { SignOutButton } from "@/components";
 import { t } from "@/i18n";
 import { useProfile } from "@/lib/profile";
-import { useRegions } from "@/lib/useRegions";
+import { useRegionName } from "@/lib/useRegionName";
 import { makeStyles } from "@/theme";
-import { Button, Screen, Text } from "@/ui";
+import { Button, Card, Screen, ScreenHeader, Text } from "@/ui";
 
 const useStyles = makeStyles((theme) => ({
-  body: { gap: theme.spacing.s4 },
+  body: { gap: theme.spacing.s4, paddingTop: 0 },
 }));
 
 const Profile = () => {
   const styles = useStyles();
   const { profile } = useProfile();
-  const { regions } = useRegions();
-  const regionName = regions?.find((region) => region.id === profile?.regionId)?.name;
+  const regionName = useRegionName();
 
   return (
     <Screen contentStyle={styles.body}>
-      <Text variant="displayTitle">{profile?.name}</Text>
-      {regionName !== undefined && <Text color="mute">{regionName}</Text>}
+      <ScreenHeader title={t("navigation.profile")} subtitle={regionName} />
+      <Card>
+        <Text variant="title">{profile?.name}</Text>
+      </Card>
       <Link href="/edit-profile" asChild>
         <Button label={t("profile.edit")} variant="outline" fullWidth />
       </Link>

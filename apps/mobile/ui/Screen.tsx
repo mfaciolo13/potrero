@@ -37,6 +37,8 @@ export const Screen = ({ children, scroll = true, edges = ["left", "right"], con
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
           alwaysBounceVertical={false}
+          automaticallyAdjustKeyboardInsets
+          keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
         >
           {children}
         </ScrollView>

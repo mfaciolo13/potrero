@@ -90,6 +90,7 @@ export type TextStyleToken = {
   fontFamily: string;
   fontSize: number;
   lineHeight: number;
+  letterSpacing?: number;
 };
 
 export const typography = {
@@ -97,13 +98,13 @@ export const typography = {
   displayTime: { fontFamily: fontFamily.displayExtraBold, fontSize: 40, lineHeight: 40 },
   displayTitle: { fontFamily: fontFamily.displayExtraBold, fontSize: 30, lineHeight: 30 },
   displayTable: { fontFamily: fontFamily.displayExtraBold, fontSize: 22, lineHeight: 24 },
-  displaySection: { fontFamily: fontFamily.displayBold, fontSize: 18, lineHeight: 22 },
+  displaySection: { fontFamily: fontFamily.displayBold, fontSize: 18, lineHeight: 22, letterSpacing: 0.5 },
   title: { fontFamily: fontFamily.textBold, fontSize: 15, lineHeight: 20 },
   button: { fontFamily: fontFamily.textBold, fontSize: 14, lineHeight: 20 },
   body: { fontFamily: fontFamily.textRegular, fontSize: 14, lineHeight: 20 },
   secondary: { fontFamily: fontFamily.textRegular, fontSize: 12, lineHeight: 17 },
   label: { fontFamily: fontFamily.textBold, fontSize: 11, lineHeight: 14 },
-  overline: { fontFamily: fontFamily.textBold, fontSize: 10, lineHeight: 14 },
+  overline: { fontFamily: fontFamily.textBold, fontSize: 10, lineHeight: 14, letterSpacing: 0.5 },
 } as const satisfies Record<string, TextStyleToken>;
 
 export type TypographyName = keyof typeof typography;
