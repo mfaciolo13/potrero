@@ -81,6 +81,7 @@ const Navigation = () => {
           <Stack.Screen name="create-team" />
           <Stack.Screen name="create-tournament" />
           <Stack.Screen name="edit-profile" />
+          <Stack.Screen name="tournament/[id]" />
         </Stack.Protected>
         <Stack.Screen name="terms-of-use" />
         <Stack.Screen name="join/[code]" />

@@ -1,3 +1,4 @@
+import { addDays, matchdayCount, MIN_PLAYERS } from "@potrero/domain";
 import { z } from "zod";
 import type { PrismaClient } from "./generated/prisma/client.js";
 
@@ -37,9 +38,46 @@ export type CreateTournamentResult =
   | { ok: false; error: "invalid_tournament"; field: string }
   | { ok: false; error: "region_required" };
 
+export interface OpenTournament {
+  id: string;
+  name: string;
+  format: "F5" | "F7";
+  legs: number;
+  startDate: string;
+  maxTeams: number | null;
+  teamCount: number;
+  organizerName: string;
+}
+
+export interface TournamentDetail extends TournamentSummary {
+  regionName: string;
+  organizerName: string;
+  matchdays: number;
+  endDate: string;
+  minPlayers: number;
+  team: { id: string; name: string; region: string; memberCount: number; verifiedCount: number; registered: boolean } | null;
+}
+
+export type RegisterTeamResult =
+  | { ok: true }
+  | {
+      ok: false;
+      error:
+        | "tournament_not_found"
+        | "team_not_found"
+        | "not_captain"
+        | "wrong_region"
+        | "registration_closed"
+        | "already_registered"
+        | "tournament_full";
+    };
+
 export interface TournamentStore {
   createTournament(userId: string, input: unknown): Promise<CreateTournamentResult>;
   listMine(userId: string): Promise<TournamentSummary[]>;
+  listOpen(userId: string): Promise<OpenTournament[]>;
+  getDetail(userId: string, tournamentId: string): Promise<TournamentDetail | null>;
+  registerTeam(userId: string, tournamentId: string, teamId: string): Promise<RegisterTeamResult>;
 }
 
 const select = {
@@ -54,7 +92,7 @@ const select = {
   matchdayFine: true,
   refereeFee: true,
   refereeFeePayer: true,
-  _count: { select: { registrations: true } },
+  _count: { select: { registrations: { where: { status: "ACTIVE" as const } } } },
 } as const;
 
 type Row = {
@@ -87,7 +125,14 @@ const toSummary = (row: Row): TournamentSummary => ({
   teamCount: row._count.registrations,
 });
 
-export function createTournamentStore(prisma: Pick<PrismaClient, "user" | "tournament">): TournamentStore {
+const isUniqueViolation = (error: unknown) =>
+  typeof error === "object" && error !== null && (error as { code?: string }).code === "P2002";
+
+const isUuid = (value: string) => z.uuid().safeParse(value).success;
+
+export function createTournamentStore(
+  prisma: Pick<PrismaClient, "user" | "tournament" | "team" | "registration">,
+): TournamentStore {
   return {
     async createTournament(userId, rawInput) {
       const parsed = tournamentInputSchema.safeParse(rawInput);
@@ -125,6 +170,107 @@ export function createTournamentStore(prisma: Pick<PrismaClient, "user" | "tourn
         select,
       });
       return rows.map(toSummary);
+    },
+
+    async listOpen(userId) {
+      const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { regionId: true } });
+      if (!user.regionId) return [];
+
+      const rows = await prisma.tournament.findMany({
+        where: { regionId: user.regionId, status: "REGISTRATION", removedAt: null },
+        orderBy: { startDate: "asc" },
+        select: { ...select, organizer: { select: { name: true } } },
+      });
+      return rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        format: row.format,
+        legs: row.legs,
+        startDate: row.startDate.toISOString().slice(0, 10),
+        maxTeams: row.maxTeams,
+        teamCount: row._count.registrations,
+        organizerName: row.organizer.name,
+      }));
+    },
+
+    async getDetail(userId, tournamentId) {
+      if (!isUuid(tournamentId)) return null;
+      const row = await prisma.tournament.findFirst({
+        where: { id: tournamentId, removedAt: null },
+        select: {
+          ...select,
+          regionId: true,
+          region: { select: { name: true } },
+          organizer: { select: { name: true } },
+        },
+      });
+      if (!row) return null;
+
+      const team = await prisma.team.findFirst({
+        where: { captainId: userId, regionId: row.regionId },
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          name: true,
+          region: { select: { name: true } },
+          members: { where: { leftAt: null }, select: { user: { select: { identityVerifiedAt: true } } } },
+          registrations: { where: { tournamentId, status: "ACTIVE" }, select: { id: true }, take: 1 },
+        },
+      });
+
+      const summary = toSummary(row);
+      const startDate = summary.startDate;
+      const matchdays = matchdayCount(Math.max(row.maxTeams ?? summary.teamCount, 2), row.legs === 2 ? 2 : 1);
+      return {
+        ...summary,
+        regionName: row.region.name,
+        organizerName: row.organizer.name,
+        matchdays,
+        endDate: addDays(startDate, Math.max(matchdays - 1, 0) * 7),
+        minPlayers: MIN_PLAYERS[row.format],
+        team: team && {
+          id: team.id,
+          name: team.name,
+          region: team.region.name,
+          memberCount: team.members.length,
+          verifiedCount: team.members.filter((m) => m.user.identityVerifiedAt !== null).length,
+          registered: team.registrations.length > 0,
+        },
+      };
+    },
+
+    async registerTeam(userId, tournamentId, teamId) {
+      if (!isUuid(tournamentId)) return { ok: false, error: "tournament_not_found" };
+      if (!isUuid(teamId)) return { ok: false, error: "team_not_found" };
+
+      const tournament = await prisma.tournament.findFirst({
+        where: { id: tournamentId, removedAt: null },
+        select: { regionId: true, status: true, maxTeams: true, _count: select._count },
+      });
+      if (!tournament) return { ok: false, error: "tournament_not_found" };
+
+      const team = await prisma.team.findUnique({ where: { id: teamId }, select: { captainId: true, regionId: true } });
+      if (!team) return { ok: false, error: "team_not_found" };
+      if (team.captainId !== userId) return { ok: false, error: "not_captain" };
+      if (team.regionId !== tournament.regionId) return { ok: false, error: "wrong_region" };
+      if (tournament.status !== "REGISTRATION") return { ok: false, error: "registration_closed" };
+
+      const existing = await prisma.registration.findUnique({
+        where: { tournamentId_teamId: { tournamentId, teamId } },
+        select: { id: true },
+      });
+      if (existing) return { ok: false, error: "already_registered" };
+      if (tournament.maxTeams !== null && tournament._count.registrations >= tournament.maxTeams) {
+        return { ok: false, error: "tournament_full" };
+      }
+
+      try {
+        await prisma.registration.create({ data: { tournamentId, teamId } });
+      } catch (error) {
+        if (isUniqueViolation(error)) return { ok: false, error: "already_registered" };
+        throw error;
+      }
+      return { ok: true };
     },
   };
 }

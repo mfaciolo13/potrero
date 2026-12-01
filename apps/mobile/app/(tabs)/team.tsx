@@ -1,10 +1,12 @@
 import { Link } from "expo-router";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { JoinRequestItem, TeamMarketItem } from "@/components";
 import { t } from "@/i18n";
+import { formatDayMonth } from "@/lib/format";
 import { useJoinRequests } from "@/lib/useJoinRequests";
 import { useMyTeams } from "@/lib/useMyTeams";
+import { useOpenTournaments } from "@/lib/useOpenTournaments";
 import { useProfile } from "@/lib/profile";
 import { useShareTeam } from "@/lib/useShareTeam";
 import { useTeamMarket } from "@/lib/useTeamMarket";
@@ -13,6 +15,7 @@ import { Button, Card, Chip, Screen, Text } from "@/ui";
 
 const useStyles = makeStyles((theme) => ({
   body: { gap: theme.spacing.s4 },
+  tournament: { gap: theme.spacing.s1 },
   member: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: theme.spacing.s2 },
 }));
 
@@ -23,6 +26,7 @@ const Team = () => {
   const market = useTeamMarket();
   const { profile } = useProfile();
   const isCaptain = team !== undefined && team.captainId === profile?.id;
+  const openTournaments = useOpenTournaments(isCaptain);
   const joinRequests = useJoinRequests(team?.id, isCaptain, reload);
   const { handleShare } = useShareTeam(team?.name ?? "", team?.inviteCode ?? "");
 
@@ -89,6 +93,35 @@ const Team = () => {
             </View>
           </Card>
           {joinRequests.error !== "" && <Text color="badFg">{joinRequests.error}</Text>}
+        </>
+      )}
+      {isCaptain && (
+        <>
+          <Text variant="displaySection">{t("team.openTournaments")}</Text>
+          {openTournaments.tournaments?.length === 0 && <Text color="mute">{t("team.openTournamentsEmpty")}</Text>}
+          {openTournaments.tournaments?.map((tournament) => (
+            <Link key={tournament.id} href={{ pathname: "/tournament/[id]", params: { id: tournament.id } }} asChild>
+              <Pressable accessibilityRole="button">
+                <Card variant="raised" style={styles.tournament}>
+                  <Text variant="title">{tournament.name}</Text>
+                  <Text variant="secondary" color="mute">
+                    {tournament.maxTeams === null
+                      ? t("team.openTournamentSummaryNoCap", {
+                          format: tournament.format,
+                          date: formatDayMonth(tournament.startDate),
+                          count: tournament.teamCount,
+                        })
+                      : t("team.openTournamentSummary", {
+                          format: tournament.format,
+                          date: formatDayMonth(tournament.startDate),
+                          count: tournament.teamCount,
+                          max: tournament.maxTeams,
+                        })}
+                  </Text>
+                </Card>
+              </Pressable>
+            </Link>
+          ))}
         </>
       )}
       <Text variant="displaySection">{t("team.roster", { count: team.members.length })}</Text>

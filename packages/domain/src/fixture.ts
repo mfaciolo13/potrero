@@ -23,6 +23,11 @@ export function isTeamReady(registration: Registration, format: TournamentFormat
   return registration.status === "ACTIVE" && registration.verifiedPlayers >= MIN_PLAYERS[format];
 }
 
+export function matchdayCount(teams: number, legs: 1 | 2): number {
+  if (teams < 2) return 0;
+  return legs * (teams % 2 === 0 ? teams - 1 : teams);
+}
+
 export function roundRobin(ids: string[]): Pairing[][] {
   const list: (string | null)[] = [...ids];
   if (list.length % 2) list.push(null);
