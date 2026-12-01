@@ -54,6 +54,7 @@ export const es = {
     explanation: "Tu postulación le llega al capitán y entrás al plantel cuando la acepta.",
     apply: "Postularme",
     signIn: "Entrar para postularme",
+    playersOnly: "Solo los jugadores pueden postularse a un equipo.",
     sent: "Listo, le avisamos al capitán.",
     alreadyDone: "Ya sos parte de este equipo o ya te postulaste.",
     failed: "No pudimos enviar tu postulación. Probá de nuevo.",

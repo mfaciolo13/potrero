@@ -5,6 +5,8 @@ import { t } from "@/i18n";
 
 import { apiFetch } from "./api";
 import { useAuth } from "./auth";
+import { useProfile } from "./profile";
+import { isPlayer } from "./roles";
 
 export type TeamPreview = { id: string; name: string; regionName: string; memberCount: number };
 
@@ -13,6 +15,7 @@ type Status = "loading" | "notFound" | "failed" | "ready";
 export const useTeamInvite = (code: string) => {
   const router = useRouter();
   const { session } = useAuth();
+  const { profile } = useProfile();
   const [team, setTeam] = useState<TeamPreview | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [submitting, setSubmitting] = useState(false);
@@ -56,5 +59,13 @@ export const useTeamInvite = (code: string) => {
     }
   };
 
-  return { team, status, signedIn: session !== null, submitting, message, handleApply };
+  return {
+    team,
+    status,
+    signedIn: session !== null,
+    canApply: session === null || isPlayer(profile?.role),
+    submitting,
+    message,
+    handleApply,
+  };
 };
