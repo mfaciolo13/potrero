@@ -10,4 +10,5 @@ export * from "./LegalDocument";
 export * from "./LoadingScreen";
 export * from "./PitchHeader";
 export * from "./Screen";
+export * from "./Segmented";
 export * from "./Text";
