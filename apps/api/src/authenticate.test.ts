@@ -108,6 +108,21 @@ describe("authenticate", () => {
             }
           : { ok: false, error: "invalid_tournament", field: "name" },
       listMyTournaments: async () => [],
+      listOpenTournaments: async () => [
+        { id: "to1", name: "Copa", format: "F7", legs: 1, startDate: "2026-12-20", maxTeams: 12, teamCount: 6, organizerName: "Marcelo" },
+      ],
+      getTournament: async (_userId, tournamentId) =>
+        tournamentId === "to1"
+          ? ({ id: "to1", name: "Copa", team: null } as never)
+          : null,
+      registerTeam: async (_userId, tournamentId, teamId) =>
+        tournamentId !== "to1"
+          ? { ok: false, error: "tournament_not_found" }
+          : teamId === "ajeno"
+            ? { ok: false, error: "not_captain" }
+            : teamId === "otra-region"
+              ? { ok: false, error: "wrong_region" }
+              : { ok: true },
       listMarket: async () => [{ id: "t2", name: "Racing", memberCount: 3, requested: false }],
       requestToJoin: async (_userId, teamId) =>
         teamId === "t2" ? { ok: true } : { ok: false, error: teamId === "dup" ? "already_requested" : "team_not_found" },
@@ -427,6 +442,68 @@ describe("authenticate", () => {
       const res = await call("GET", "/tournaments/mine", await sign());
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual([]);
+    });
+  });
+
+  describe("inscripción a torneos", () => {
+    beforeEach(() => {
+      rows.get(USER_ID)!.role = "PLAYER";
+    });
+
+    const call = (method: string, path: string, token?: string, body?: unknown) =>
+      fetch(`${baseUrl}${path}`, {
+        method,
+        headers: { "Content-Type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+
+    it("exigen token", async () => {
+      expect((await call("GET", "/tournaments/open")).status).toBe(401);
+      expect((await call("GET", "/tournaments/to1")).status).toBe(401);
+      expect((await call("POST", "/tournaments/to1/registrations", undefined, { teamId: "t1" })).status).toBe(401);
+    });
+
+    it("solo los jugadores las usan", async () => {
+      rows.get(USER_ID)!.role = "ORGANIZER" as never;
+      const token = await sign();
+      expect((await call("GET", "/tournaments/open", token)).status).toBe(403);
+      expect((await call("GET", "/tournaments/to1", token)).status).toBe(403);
+      expect((await call("POST", "/tournaments/to1/registrations", token, { teamId: "t1" })).status).toBe(403);
+    });
+
+    it("lista los torneos abiertos sin confundirlos con un id", async () => {
+      const res = await call("GET", "/tournaments/open", await sign());
+      expect(res.status).toBe(200);
+      expect((await res.json())[0].name).toBe("Copa");
+    });
+
+    it("trae el detalle y responde 404 si no existe", async () => {
+      const token = await sign();
+      expect((await call("GET", "/tournaments/to1", token)).status).toBe(200);
+      const missing = await call("GET", "/tournaments/nada", token);
+      expect(missing.status).toBe(404);
+      expect(await missing.json()).toEqual({ error: "tournament_not_found" });
+    });
+
+    it("inscribe al equipo y responde 201", async () => {
+      const res = await call("POST", "/tournaments/to1/registrations", await sign(), { teamId: "t1" });
+      expect(res.status).toBe(201);
+      expect(await res.json()).toEqual({ status: "ACTIVE" });
+    });
+
+    it("pide el equipo en el cuerpo", async () => {
+      const res = await call("POST", "/tournaments/to1/registrations", await sign(), {});
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "invalid_team" });
+    });
+
+    it("responde 404, 403 o 409 según el motivo", async () => {
+      const token = await sign();
+      expect((await call("POST", "/tournaments/nada/registrations", token, { teamId: "t1" })).status).toBe(404);
+      expect((await call("POST", "/tournaments/to1/registrations", token, { teamId: "ajeno" })).status).toBe(403);
+      const wrong = await call("POST", "/tournaments/to1/registrations", token, { teamId: "otra-region" });
+      expect(wrong.status).toBe(409);
+      expect(await wrong.json()).toEqual({ error: "wrong_region" });
     });
   });
 

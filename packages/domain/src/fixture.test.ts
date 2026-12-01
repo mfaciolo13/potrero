@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, isMonday, nextMonday } from "./dates.js";
-import { buildFixture, roundRobin } from "./fixture.js";
+import { buildFixture, matchdayCount, roundRobin } from "./fixture.js";
 import type { Registration } from "./types.js";
 
 const team = (id: string, verifiedPlayers = 5): Registration => ({
@@ -109,5 +109,22 @@ describe("fechas", () => {
   it("nextMonday devuelve siempre un lunes posterior", () => {
     expect(nextMonday(new Date(2026, 10, 7))).toBe("2026-11-09");
     expect(nextMonday(new Date(2026, 10, 9))).toBe("2026-11-16");
+  });
+});
+
+describe("matchdayCount", () => {
+  it("con equipos pares son n-1 fechas por vuelta", () => {
+    expect(matchdayCount(12, 1)).toBe(11);
+    expect(matchdayCount(12, 2)).toBe(22);
+  });
+
+  it("con equipos impares sobra uno por fecha, así que son n fechas por vuelta", () => {
+    expect(matchdayCount(5, 1)).toBe(5);
+    expect(matchdayCount(5, 2)).toBe(10);
+  });
+
+  it("sin al menos dos equipos no hay fechas", () => {
+    expect(matchdayCount(1, 1)).toBe(0);
+    expect(matchdayCount(0, 2)).toBe(0);
   });
 });
