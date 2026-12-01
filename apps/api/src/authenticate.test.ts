@@ -108,6 +108,12 @@ describe("authenticate", () => {
             }
           : { ok: false, error: "invalid_tournament", field: "name" },
       listMyTournaments: async () => [],
+      getManagedTournament: async (_userId, tournamentId) =>
+        tournamentId === "mio" ? ({ id: "mio", teams: [], matchdays: [] } as never) : tournamentId === "ajeno" ? "not_organizer" : null,
+      generateFixture: async (_userId, tournamentId) =>
+        tournamentId === "mio"
+          ? { ok: true, matchdays: 5, matches: 15, excluded: [] }
+          : { ok: false, error: tournamentId === "ajeno" ? "not_organizer" : tournamentId === "hecho" ? "fixture_exists" : "tournament_not_found" },
       listOpenTournaments: async () => [
         { id: "to1", name: "Copa", format: "F7", legs: 1, startDate: "2026-12-20", maxTeams: 12, teamCount: 6, organizerName: "Marcelo" },
       ],
@@ -504,6 +510,46 @@ describe("authenticate", () => {
       const wrong = await call("POST", "/tournaments/to1/registrations", token, { teamId: "otra-region" });
       expect(wrong.status).toBe(409);
       expect(await wrong.json()).toEqual({ error: "wrong_region" });
+    });
+  });
+
+  describe("fixture del torneo", () => {
+    beforeEach(() => {
+      rows.get(USER_ID)!.role = "ORGANIZER" as never;
+    });
+
+    const call = (method: string, path: string, token?: string) =>
+      fetch(`${baseUrl}${path}`, { method, headers: token ? { authorization: `Bearer ${token}` } : {} });
+
+    it("exigen token y rol de organizador", async () => {
+      expect((await call("GET", "/tournaments/mio/manage")).status).toBe(401);
+      expect((await call("POST", "/tournaments/mio/fixture")).status).toBe(401);
+      rows.get(USER_ID)!.role = "PLAYER";
+      const token = await sign();
+      expect((await call("GET", "/tournaments/mio/manage", token)).status).toBe(403);
+      expect((await call("POST", "/tournaments/mio/fixture", token)).status).toBe(403);
+    });
+
+    it("trae el torneo del organizador, o 404 y 403 si no existe o es de otro", async () => {
+      const token = await sign();
+      expect((await call("GET", "/tournaments/mio/manage", token)).status).toBe(200);
+      expect((await call("GET", "/tournaments/nada/manage", token)).status).toBe(404);
+      expect((await call("GET", "/tournaments/ajeno/manage", token)).status).toBe(403);
+    });
+
+    it("genera el fixture y responde 201", async () => {
+      const res = await call("POST", "/tournaments/mio/fixture", await sign());
+      expect(res.status).toBe(201);
+      expect(await res.json()).toEqual({ matchdays: 5, matches: 15, excluded: [] });
+    });
+
+    it("responde 404, 403 o 409 según el motivo", async () => {
+      const token = await sign();
+      expect((await call("POST", "/tournaments/nada/fixture", token)).status).toBe(404);
+      expect((await call("POST", "/tournaments/ajeno/fixture", token)).status).toBe(403);
+      const done = await call("POST", "/tournaments/hecho/fixture", token);
+      expect(done.status).toBe(409);
+      expect(await done.json()).toEqual({ error: "fixture_exists" });
     });
   });
 

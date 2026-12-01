@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, isMonday, nextMonday } from "./dates.js";
+import { addDays, isMonday, nextMonday, startOfWeek } from "./dates.js";
 import { buildFixture, matchdayCount, roundRobin } from "./fixture.js";
 import type { Registration } from "./types.js";
 
@@ -126,5 +126,20 @@ describe("matchdayCount", () => {
   it("sin al menos dos equipos no hay fechas", () => {
     expect(matchdayCount(1, 1)).toBe(0);
     expect(matchdayCount(0, 2)).toBe(0);
+  });
+});
+
+describe("startOfWeek", () => {
+  it("un lunes es su propio inicio de semana", () => {
+    expect(startOfWeek("2026-12-14")).toBe("2026-12-14");
+  });
+
+  it("de martes a sábado vuelve al lunes anterior", () => {
+    expect(startOfWeek("2026-12-16")).toBe("2026-12-14");
+    expect(startOfWeek("2026-12-19")).toBe("2026-12-14");
+  });
+
+  it("el domingo cierra la semana que empezó el lunes anterior", () => {
+    expect(startOfWeek("2026-12-20")).toBe("2026-12-14");
   });
 });

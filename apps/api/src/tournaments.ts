@@ -80,7 +80,7 @@ export interface TournamentStore {
   registerTeam(userId: string, tournamentId: string, teamId: string): Promise<RegisterTeamResult>;
 }
 
-const select = {
+export const select = {
   id: true,
   name: true,
   format: true,
@@ -110,7 +110,7 @@ type Row = {
   _count: { registrations: number };
 };
 
-const toSummary = (row: Row): TournamentSummary => ({
+export const toSummary = (row: Row): TournamentSummary => ({
   id: row.id,
   name: row.name,
   format: row.format,

@@ -14,3 +14,8 @@ export function nextMonday(from = new Date()): string {
   date.setUTCDate(date.getUTCDate() + ahead);
   return date.toISOString().slice(0, 10);
 }
+
+export function startOfWeek(iso: string): string {
+  const day = new Date(`${iso}T00:00:00Z`).getUTCDay();
+  return addDays(iso, -((day + 6) % 7));
+}
