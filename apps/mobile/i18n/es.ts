@@ -13,6 +13,8 @@ export const es = {
     create: "Crear torneo",
     summary: "{{format}} · {{legs}} vuelta(s) · empieza el {{date}} · {{count}} equipos",
     registrationOpen: "Inscripción abierta",
+    subtitle: "{{region}} · {{count}} torneos",
+    createShort: "Crear",
     loadFailed: "No pudimos cargar tus torneos.",
     retry: "Reintentar",
   },
@@ -38,7 +40,7 @@ export const es = {
     errors: {
       name: "El nombre tiene que tener entre 2 y 60 caracteres.",
       maxTeams: "El cupo es un número entre 2 y 64, o dejalo vacío.",
-      startDate: "Usá el formato AAAA-MM-DD, por ejemplo 2026-12-20.",
+      startDate: "Elegí cuándo se juega la primera fecha.",
       matchdayFee: "Ingresá la cuota por fecha.",
       matchdayFine: "Ingresá la multa, o 0 si no hay.",
       refereeFee: "Ingresá el costo de arbitraje.",
@@ -64,6 +66,9 @@ export const es = {
     emptyTitle: "Todavía no tenés equipo",
     emptyMessage: "Postulate a uno de tu región o creá el tuyo.",
     marketTitle: "Equipos de tu región",
+    marketHeader: "Mercado de pases",
+    marketSubtitle: "{{region}} · todavía no tenés equipo",
+    rosterSubtitle: "{{region}} · {{count}} jugadores",
     marketEmpty: "Todavía no hay equipos en tu región.",
     members: "{{count}} jugadores",
     share: "Compartir",
@@ -81,6 +86,10 @@ export const es = {
     inviteCode: "Código de invitación: {{code}}",
     loadFailed: "No pudimos cargar tu equipo.",
     retry: "Reintentar",
+  },
+  dateField: {
+    placeholder: "Elegí una fecha",
+    done: "Listo",
   },
   invite: {
     loading: "Buscando el equipo…",

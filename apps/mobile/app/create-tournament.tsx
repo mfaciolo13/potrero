@@ -1,10 +1,11 @@
 import { useRouter } from "expo-router";
+import { useMemo } from "react";
 import { View } from "react-native";
 
 import { t } from "@/i18n";
 import { useCreateTournament } from "@/lib/useCreateTournament";
 import { makeStyles } from "@/theme";
-import { Button, Card, Field, PitchHeader, Screen, Segmented, Text } from "@/ui";
+import { Button, Card, DateField, Field, PitchHeader, Screen, Segmented, Text } from "@/ui";
 
 const useStyles = makeStyles((theme) => ({
   body: { gap: theme.spacing.s4 },
@@ -17,6 +18,7 @@ const CreateTournament = () => {
   const router = useRouter();
   const form = useCreateTournament();
   const { values, setValue, fieldError } = form;
+  const today = useMemo(() => new Date(), []);
 
   const handleBack = () => {
     router.back();
@@ -65,14 +67,12 @@ const CreateTournament = () => {
             maxLength={2}
             error={errorFor("maxTeams")}
           />
-          <Field
+          <DateField
             style={styles.half}
             label={t("createTournament.startDate")}
             value={values.startDate}
-            onChangeText={(value) => setValue("startDate", value)}
-            placeholder="2026-12-20"
-            autoCapitalize="none"
-            maxLength={10}
+            onChange={(value) => setValue("startDate", value)}
+            minimumDate={today}
             error={errorFor("startDate")}
           />
         </View>

@@ -4,18 +4,15 @@ import { SignOutButton } from "@/components";
 import { t } from "@/i18n";
 import { useSessionActions } from "@/lib/useSessionActions";
 import { useTheme } from "@/theme";
-import { Button, Screen, Text } from "@/ui";
+import { Button, Screen, ScreenHeader, Text } from "@/ui";
 
 const Index = () => {
   const theme = useTheme();
   const { session, message, handleCheckApi } = useSessionActions();
 
   return (
-    <Screen contentStyle={{ justifyContent: "center", alignItems: "center", gap: theme.spacing.s4 }}>
-      <Text variant="displayTitle">{t("home.title")}</Text>
-      <Text color="mute" align="center">
-        {t("home.signedInAs", { email: session?.user.email ?? "" })}
-      </Text>
+    <Screen contentStyle={{ gap: theme.spacing.s4, paddingTop: 0 }}>
+      <ScreenHeader title={t("navigation.home")} subtitle={t("home.signedInAs", { email: session?.user.email ?? "" })} />
       <Button label={t("home.checkApi")} variant="lime" onPress={handleCheckApi} />
       <SignOutButton />
       {message !== "" && (
