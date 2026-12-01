@@ -8,6 +8,7 @@ import {
   radius,
   spacing,
   typography,
+  type TextStyleToken,
   type ColorName,
 } from "./tokens";
 
@@ -49,6 +50,13 @@ describe("typography", () => {
   it("el interlineado nunca es menor que el tamano", () => {
     for (const [name, style] of Object.entries(typography)) {
       expect(style.lineHeight, name).toBeGreaterThanOrEqual(style.fontSize);
+    }
+  });
+
+  it("el espaciado entre letras es el de Figma: 0.5 en seccion y sobretitulo, nada en el resto", () => {
+    for (const [name, style] of Object.entries(typography) as [string, TextStyleToken][]) {
+      const expected = name === "displaySection" || name === "overline" ? 0.5 : undefined;
+      expect(style.letterSpacing, name).toBe(expected);
     }
   });
 

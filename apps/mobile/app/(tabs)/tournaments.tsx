@@ -1,22 +1,33 @@
-import { Link } from "expo-router";
+import { useRouter } from "expo-router";
 
 import { t } from "@/i18n";
 import { useMyTournaments } from "@/lib/useMyTournaments";
+import { useRegionName } from "@/lib/useRegionName";
 import { makeStyles } from "@/theme";
-import { Button, Card, Chip, Screen, Text } from "@/ui";
+import { Button, Card, Chip, HeaderAction, Screen, ScreenHeader, Text } from "@/ui";
 
 const useStyles = makeStyles((theme) => ({
-  body: { gap: theme.spacing.s4 },
+  body: { gap: theme.spacing.s4, paddingTop: 0 },
   card: { gap: theme.spacing.s2 },
 }));
 
 const Tournaments = () => {
   const styles = useStyles();
+  const router = useRouter();
   const { tournaments, error, reload } = useMyTournaments();
+  const regionName = useRegionName();
+
+  const handleCreate = () => {
+    router.push("/create-tournament");
+  };
 
   return (
     <Screen contentStyle={styles.body}>
-      <Text variant="displayTitle">{t("tournaments.title")}</Text>
+      <ScreenHeader
+        title={t("tournaments.title")}
+        subtitle={t("tournaments.subtitle", { region: regionName, count: tournaments?.length ?? 0 })}
+        action={<HeaderAction label={t("tournaments.createShort")} onPress={handleCreate} />}
+      />
       {error && tournaments === null && (
         <>
           <Text color="badFg">{t("tournaments.loadFailed")}</Text>
@@ -38,9 +49,6 @@ const Tournaments = () => {
           <Chip label={t("tournaments.registrationOpen")} tone="ok" />
         </Card>
       ))}
-      <Link href="/create-tournament" asChild>
-        <Button label={t("tournaments.create")} fullWidth />
-      </Link>
     </Screen>
   );
 };

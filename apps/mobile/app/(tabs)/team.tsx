@@ -6,19 +6,22 @@ import { t } from "@/i18n";
 import { useJoinRequests } from "@/lib/useJoinRequests";
 import { useMyTeams } from "@/lib/useMyTeams";
 import { useProfile } from "@/lib/profile";
+import { useRegionName } from "@/lib/useRegionName";
 import { useShareTeam } from "@/lib/useShareTeam";
 import { useTeamMarket } from "@/lib/useTeamMarket";
 import { makeStyles } from "@/theme";
-import { Button, Card, Chip, Screen, Text } from "@/ui";
+import { Button, Card, Chip, Screen, ScreenHeader, Text } from "@/ui";
 
 const useStyles = makeStyles((theme) => ({
   body: { gap: theme.spacing.s4 },
+  screen: { gap: theme.spacing.s4, paddingTop: 0 },
   member: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: theme.spacing.s2 },
 }));
 
 const Team = () => {
   const styles = useStyles();
   const { teams, error, reload } = useMyTeams();
+  const regionName = useRegionName();
   const team = teams?.[0];
   const market = useTeamMarket();
   const { profile } = useProfile();
@@ -28,7 +31,8 @@ const Team = () => {
 
   if (error && !team) {
     return (
-      <Screen contentStyle={styles.body}>
+      <Screen contentStyle={styles.screen}>
+        <ScreenHeader title={t("navigation.team")} />
         <Text color="badFg">{t("team.loadFailed")}</Text>
         <Button label={t("team.retry")} variant="outline" onPress={reload} />
       </Screen>
@@ -37,10 +41,10 @@ const Team = () => {
 
   if (!team) {
     return (
-      <Screen contentStyle={styles.body}>
+      <Screen contentStyle={styles.screen}>
+        <ScreenHeader title={t("team.marketHeader")} subtitle={t("team.marketSubtitle", { region: regionName })} />
         {teams !== null && (
           <>
-            <Text variant="displayTitle">{t("team.emptyTitle")}</Text>
             <Text color="mute">{t("team.emptyMessage")}</Text>
             <Text variant="displaySection">{t("team.marketTitle")}</Text>
             {market.error && <Text color="badFg">{t("team.loadFailed")}</Text>}
@@ -65,9 +69,8 @@ const Team = () => {
   }
 
   return (
-    <Screen contentStyle={styles.body}>
-      <Text variant="displayTitle">{team.name}</Text>
-      <Text color="mute">{team.regionName}</Text>
+    <Screen contentStyle={styles.screen}>
+      <ScreenHeader title={team.name} subtitle={t("team.rosterSubtitle", { region: team.regionName, count: team.members.length })} />
       <Text variant="secondary" color="mute">
         {t("team.inviteCode", { code: team.inviteCode })}
       </Text>
