@@ -3,6 +3,7 @@ export * from "./Button";
 export * from "./Card";
 export * from "./Checkbox";
 export * from "./Chip";
+export * from "./DateField";
 export * from "./Field";
 export * from "./GoogleLogo";
 export * from "./LabeledDivider";

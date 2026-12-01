@@ -38,7 +38,7 @@ export const es = {
     errors: {
       name: "El nombre tiene que tener entre 2 y 60 caracteres.",
       maxTeams: "El cupo es un número entre 2 y 64, o dejalo vacío.",
-      startDate: "Usá el formato AAAA-MM-DD, por ejemplo 2026-12-20.",
+      startDate: "Elegí cuándo se juega la primera fecha.",
       matchdayFee: "Ingresá la cuota por fecha.",
       matchdayFine: "Ingresá la multa, o 0 si no hay.",
       refereeFee: "Ingresá el costo de arbitraje.",
@@ -81,6 +81,10 @@ export const es = {
     inviteCode: "Código de invitación: {{code}}",
     loadFailed: "No pudimos cargar tu equipo.",
     retry: "Reintentar",
+  },
+  dateField: {
+    placeholder: "Elegí una fecha",
+    done: "Listo",
   },
   invite: {
     loading: "Buscando el equipo…",
