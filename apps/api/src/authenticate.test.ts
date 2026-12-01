@@ -87,6 +87,27 @@ describe("authenticate", () => {
           ? { ok: true, team: { id: "t1", name, regionId: "valida", inviteCode: "ABCD2345" } }
           : { ok: false, error: "invalid_name" },
       listMyTeams: async () => [],
+      createTournament: async (_userId, input) =>
+        (input as { name?: string }).name === "Copa"
+          ? {
+              ok: true,
+              tournament: {
+                id: "to1",
+                name: "Copa",
+                format: "F7",
+                legs: 1,
+                status: "REGISTRATION",
+                startDate: "2026-12-20",
+                maxTeams: null,
+                matchdayFee: 1,
+                matchdayFine: 1,
+                refereeFee: 1,
+                refereeFeePayer: "TEAMS",
+                teamCount: 0,
+              },
+            }
+          : { ok: false, error: "invalid_tournament", field: "name" },
+      listMyTournaments: async () => [],
       listMarket: async () => [{ id: "t2", name: "Racing", memberCount: 3, requested: false }],
       requestToJoin: async (_userId, teamId) =>
         teamId === "t2" ? { ok: true } : { ok: false, error: teamId === "dup" ? "already_requested" : "team_not_found" },
@@ -361,6 +382,51 @@ describe("authenticate", () => {
       expect(await res.json()).toEqual({ name: "Ana Pérez" });
       expect(rows.get(USER_ID)?.name).toBe("Ana Pérez");
       rows.get(USER_ID)!.name = "ana";
+    });
+  });
+
+  describe("torneos", () => {
+    beforeEach(() => {
+      rows.get(USER_ID)!.role = "ORGANIZER" as never;
+    });
+
+    const call = (method: string, path: string, token?: string, body?: unknown) =>
+      fetch(`${baseUrl}${path}`, {
+        method,
+        headers: { "Content-Type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+
+    it("exigen token", async () => {
+      expect((await call("POST", "/tournaments", undefined, { name: "Copa" })).status).toBe(401);
+      expect((await call("GET", "/tournaments/mine")).status).toBe(401);
+    });
+
+    it("solo los organizadores crean y listan torneos", async () => {
+      for (const role of ["PLAYER", null]) {
+        rows.get(USER_ID)!.role = role as never;
+        const token = await sign();
+        expect((await call("POST", "/tournaments", token, { name: "Copa" })).status).toBe(403);
+        expect((await call("GET", "/tournaments/mine", token)).status).toBe(403);
+      }
+    });
+
+    it("crea el torneo y responde 201", async () => {
+      const res = await call("POST", "/tournaments", await sign(), { name: "Copa" });
+      expect(res.status).toBe(201);
+      expect((await res.json()).id).toBe("to1");
+    });
+
+    it("responde 400 con el campo inválido", async () => {
+      const res = await call("POST", "/tournaments", await sign(), { name: "x" });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "invalid_tournament", field: "name" });
+    });
+
+    it("lista los torneos del organizador", async () => {
+      const res = await call("GET", "/tournaments/mine", await sign());
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual([]);
     });
   });
 
