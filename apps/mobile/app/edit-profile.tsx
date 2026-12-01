@@ -22,7 +22,7 @@ const EditProfile = () => {
 
   return (
     <>
-      <PitchHeader title={t("editProfile.title")} subtitle={t("editProfile.subtitle")} />
+      <PitchHeader title={t("editProfile.title")} subtitle={t("editProfile.subtitle")} onBack={handleBack} />
       <Screen contentStyle={styles.body}>
         <Field
           label={t("editProfile.nameLabel")}
@@ -59,7 +59,6 @@ const EditProfile = () => {
           fullWidth
           onPress={form.handleSubmit}
         />
-        <Button label={t("editProfile.cancel")} variant="ghost" fullWidth onPress={handleBack} />
       </Screen>
     </>
   );

@@ -12,7 +12,7 @@ const useStyles = makeStyles((theme) => ({
 const JoinTeam = () => {
   const styles = useStyles();
   const { code } = useLocalSearchParams<{ code: string }>();
-  const { team, status, signedIn, submitting, message, handleApply } = useTeamInvite(code);
+  const { team, status, signedIn, canApply, submitting, message, handleApply } = useTeamInvite(code);
 
   if (status === "loading") {
     return (
@@ -40,12 +40,16 @@ const JoinTeam = () => {
         <Text color="mute">{t("invite.explanation")}</Text>
       </Card>
       {message !== "" && <Text color="mute">{message}</Text>}
-      <Button
-        label={t(signedIn ? "invite.apply" : "invite.signIn")}
-        loading={submitting}
-        fullWidth
-        onPress={handleApply}
-      />
+      {canApply ? (
+        <Button
+          label={t(signedIn ? "invite.apply" : "invite.signIn")}
+          loading={submitting}
+          fullWidth
+          onPress={handleApply}
+        />
+      ) : (
+        <Text color="mute">{t("invite.playersOnly")}</Text>
+      )}
     </Screen>
   );
 };

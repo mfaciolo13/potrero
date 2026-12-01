@@ -13,7 +13,7 @@ const ProfileError = () => {
   const { retrying, handleRetry } = useProfileRetry();
 
   return (
-    <Screen edges={["top", "left", "right"]} contentStyle={styles.content}>
+    <Screen scroll={false} edges={["top", "left", "right"]} contentStyle={styles.content}>
       <Text variant="displayTitle">{t("profileError.title")}</Text>
       <Text color="mute">{t("profileError.message")}</Text>
       <Button label={t("profileError.retry")} loading={retrying} fullWidth onPress={handleRetry} />

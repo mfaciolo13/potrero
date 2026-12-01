@@ -36,6 +36,7 @@ export const Screen = ({ children, scroll = true, edges = ["left", "right"], con
           contentContainerStyle={[styles.content, contentStyle]}
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
+          alwaysBounceVertical={false}
         >
           {children}
         </ScrollView>
